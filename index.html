@@ -70,6 +70,10 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .sec{margin-top:26px}
 .bal-h{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:4px 12px;margin-bottom:12px}
 .bal-h .big{margin:4px 0 0}
+.eye-row{display:flex;align-items:center;gap:6px}
+.eye{width:30px;height:24px;display:grid;place-items:center;color:var(--mute);border-radius:8px}
+.eye svg.i{width:18px;height:18px}
+.eye:active{background:var(--card2)}
 .edit-b{font-size:13px;color:var(--aqua);padding:6px 2px}
 .deck{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
 .deck::-webkit-scrollbar{display:none}
@@ -277,8 +281,8 @@ function ymd(d=new Date()){return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.
 function ym(d){return d.getFullYear()+'-'+z(d.getMonth()+1)}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function money(n,dec=true){const v=Math.round(Math.abs(+n||0)*100)/100;const f=dec||v%1?2:0;return S.cur+v.toLocaleString('en-US',{minimumFractionDigits:f,maximumFractionDigits:f})}
-function short(n){return S.cur+Math.round(Math.abs(+n||0)).toLocaleString('en-US')}
+function money(n,dec=true){if(S.hide)return S.cur+'••••••';const v=Math.round(Math.abs(+n||0)*100)/100;const f=dec||v%1?2:0;return S.cur+v.toLocaleString('en-US',{minimumFractionDigits:f,maximumFractionDigits:f})}
+function short(n){if(S.hide)return S.cur+'••••••';return S.cur+Math.round(Math.abs(+n||0)).toLocaleString('en-US')}
 function signed(t){return (t.type==='income'?'+':'−')+money(t.amount)}
 function parseD(s){const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)}
 function dayLabel(s){
@@ -306,7 +310,7 @@ const acctName=id=>(ACCTS.find(a=>a.id===id)||{}).name||'';
 const acctTxSum=id=>S.tx.filter(t=>acctOf(t)===id).reduce((s,t)=>s+(t.type==='income'?1:-1)*(+t.amount||0),0);
 const acctBase=id=>+((S.goals.find(g=>g.id===id)||{}).target)||0;
 const acctBal=id=>Math.round((acctBase(id)+acctTxSum(id))*100)/100;
-const miniMoney=v=>{const n=Math.abs(v),sg=v<0?'−':'';
+const miniMoney=v=>{if(S.hide)return S.cur+'••••••';const n=Math.abs(v),sg=v<0?'−':'';
   if(n>=1e6) return sg+S.cur+(n/1e6).toFixed(n>=1e7?1:2).replace(/\.?0+$/,'')+'M';
   if(n>=1e5) return sg+S.cur+Math.round(n).toLocaleString('en-US');
   const s=n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),i=s.lastIndexOf('.');
@@ -400,9 +404,11 @@ const ICON={
   more:`<svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/></svg>`,
   check:`<svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
   back:`<svg class="i" viewBox="0 0 24 24"><path d="M9 5.5h10.5a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9L3.5 12z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></svg>`,
-  x:`<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>`
+  x:`<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+  eye:`<svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  eyeOff:`<svg class="i" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.6A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.1 3.9M6.6 6.6C3.9 8.3 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.3-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>`
 };
-function splitMoney(n){const s=money(n);const i=s.lastIndexOf('.');return `${s.slice(0,i)}<small>${s.slice(i)}</small>`}
+function splitMoney(n){if(S.hide)return money(n);const s=money(n);const i=s.lastIndexOf('.');return `${s.slice(0,i)}<small>${s.slice(i)}</small>`}
 function txRow(t,showDate){
   return `<button class="row" data-tx="${t.id}"><div class="av ${avCls(t)}">${esc(initial(txTitle(t)))}</div>
   <div class="mid"><div class="t">${esc(txTitle(t))}</div><div class="s">${esc(txSub(t))}${showDate?' · '+dayLabel(t.date):''}</div></div>
@@ -424,7 +430,7 @@ function renderHome(){
   const totalBal=ACCTS.reduce((s,a)=>s+acctBal(a.id),0);
 
   $('#v-home').innerHTML=`
-  <div class="bal-h"><div><div class="lbl">Total balance</div><div class="big num ${totalBal<0?'r':''}">${totalBal<0?'−':''}${splitMoney(totalBal)}</div></div>
+  <div class="bal-h"><div><div class="lbl eye-row">Total balance <button class="eye" data-act="eye" aria-label="${S.hide?'Show':'Hide'} amounts">${S.hide?ICON.eyeOff:ICON.eye}</button></div><div class="big num ${totalBal<0&&!S.hide?'r':''}">${totalBal<0&&!S.hide?'−':''}${splitMoney(totalBal)}</div></div>
     <button class="edit-b" data-act="balances">Update balances</button></div>
   <div class="deck">${ACCTS.map(a=>{const v=acctBal(a.id);return `<button class="acard" data-acct="${a.id}" style="background:${acctGrad(a)}">
     <div class="ac-top"><span class="mono">${a.mono}</span>${a.sub?`<span class="ac-lbl">${a.sub}</span>`:''}</div>
@@ -434,7 +440,7 @@ function renderHome(){
     <div class="trio">
       <div><div class="lbl">Money in</div><b class="num a">${short(mi)}</b></div>
       <div><div class="lbl">Spent</div><b class="num">${short(mo)}</b></div>
-      <div><div class="lbl">Saved</div><b class="num b">${short(ms)}</b></div>
+      <div><div class="lbl">Savings</div><b class="num b">${short(ms)}</b></div>
     </div>
   </div>
 
@@ -599,7 +605,7 @@ function openAcct(id){
     <div class="acard" style="width:100%;max-width:none;background:${acctGrad(a)};box-shadow:none">
       <div class="ac-top"><span class="ac-name">${a.name}</span><span class="mono">${a.mono}</span></div>
       <div><div class="ac-lbl">${a.sub||'Available'}</div><div class="ac-bal num">${money(acctBal(id))}</div></div></div>
-    <div class="field"><label>Balance</label><input id="bal_${id}" inputmode="decimal" placeholder="${acctBal(id)}" value=""></div>
+    <div class="field"><label>Balance</label><input id="bal_${id}" inputmode="decimal" placeholder="${S.hide?'Enter new balance':acctBal(id)}" value=""></div>
     <button class="save" data-act="savebalances">Update balance</button>
     <button class="sub" data-act="acctadd" data-id="${id}">+ Add transaction</button>
     <div class="flabel">Recent</div>
@@ -697,6 +703,7 @@ document.addEventListener('click',e=>{
   if(d.bill) return openBill(d.bill);
   switch(d.act){
     case 'close': return close();
+    case 'eye': S.hide=!S.hide; persist(); render(); if(navigator.vibrate) navigator.vibrate(8); return;
     case 'balances': return openBalances();
     case 'savebalances': {
       let n=0;
