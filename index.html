@@ -367,8 +367,21 @@ function billInfo(b, ref=new Date()){
   const dim=new Date(ref.getFullYear(),ref.getMonth()+1,0).getDate();
   const due=Math.min(+b.dueDay||1,dim);
   const paid=S.tx.some(t=>t.billId===b.id&&t.date.startsWith(k));
+  const n=instMonths(b);
+  if(n){
+    const st=parseD(b.dueDate||ymd(ref)), td=parseD(ymd(ref));
+    const idx=(ref.getFullYear()-st.getFullYear())*12+(ref.getMonth()-st.getMonth());
+    const paidCount=instPrior(b)+S.tx.filter(t=>t.billId===b.id).length, done=paidCount>=n, started=idx>=0;
+    return {inst:n, paidCount, start:ymd(st), end:addMonths(ymd(st),n-1), done, notStarted:!started,
+      paid:paid||done, days:started?due-ref.getDate():Math.round((st-td)/864e5), due,
+      thisMonth:(started&&!done)||paid, show:!done||paid};
+  }
   return {paid, days:due-ref.getDate(), due, thisMonth:true, show:true};
 }
+const instMonths=b=>{const m=String(b.freq||'').match(/^inst:(\d+)(?::(\d+))?$/);return m?+m[1]:0};
+const instPrior=b=>{const m=String(b.freq||'').match(/^inst:(\d+):(\d+)$/);return m?+m[2]:0};
+const monYr=s=>parseD(s).toLocaleDateString('en-US',{month:'short',year:'numeric'});
+const addMonths=(s,n)=>{const d=parseD(s);const t=new Date(d.getFullYear(),d.getMonth()+n,1);const dim=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(d.getDate(),dim));return ymd(t)};
 const shortDate=s=>parseD(s).toLocaleDateString('en-US',{month:'short',day:'numeric'});
 
 /* ================= Data ops ================= */
@@ -535,9 +548,11 @@ function renderSavings(){
 
 function billRow(x){
   const {b,paid,days,once,due}=x;
-  const when=paid?(once?shortDate(due):''):days<0?`<span class="tag-over">Overdue ${-days}d</span>`:days===0?'<span class="tag-soon">Due today</span>':days<=3?`<span class="tag-soon">Due in ${days}d</span>`:(once||x.credit)?`Due ${shortDate(due)}`:`Due on the ${ord(+b.dueDay)}`;
+  const when=x.inst&&x.notStarted?`Starts ${shortDate(x.start)}`:paid?(once?shortDate(due):''):days<0?`<span class="tag-over">Overdue ${-days}d</span>`:days===0?'<span class="tag-soon">Due today</span>':days<=3?`<span class="tag-soon">Due in ${days}d</span>`:(once||x.credit)?`Due ${shortDate(due)}`:`Due on the ${ord(+b.dueDay)}`;
   return `<div class="row" data-bill="${b.id}"><div class="av">${esc(initial(b.name))}</div>
-    <div class="mid"><div class="t">${esc(b.name)}${once?'<span class="tag">One-time</span>':''}${x.credit?'<span class="tag">Credit card</span>':''}</div><div class="s num">${money(b.amount)}${when?' · '+when:''}</div></div>
+    <div class="mid"><div class="t">${esc(b.name)}${once?'<span class="tag">One-time</span>':''}${x.credit?'<span class="tag">Credit card</span>':''}${x.inst?'<span class="tag">Installment</span>':''}</div><div class="s num">${money(b.amount)}${x.inst?'/mo':''}${when?' · '+when:''}${x.inst&&paid?' · ends '+monYr(x.end):''}</div>
+    ${x.inst?`<div class="s num" style="color:var(--text);opacity:.85">${Math.min(x.paidCount,x.inst)} of ${x.inst} paid · ${money(Math.max(0,x.inst-x.paidCount)*b.amount)} left</div>
+    <div class="prog" style="margin-top:6px;height:4px"><i style="width:${Math.min(100,x.paidCount/x.inst*100)}%"></i></div>`:''}</div>
     ${paid?`<span class="paid">${ICON.check}Paid</span>`:`<button class="pay" data-pay="${b.id}">Pay</button>`}</div>`;
 }
 function ord(n){const s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])}
@@ -690,22 +705,59 @@ function openGoal(id){
 }
 function openBill(id){
   const b=id?S.bills.find(x=>x.id===id):null;
-  BF=b&&b.freq==='once'?'once':'monthly';
+  BF=b&&b.freq==='once'?'once':'monthly'; BM=b&&instMonths(b)?'inst':'ongoing'; BE='per'; editBill=b;
   open(`<div class="sh-h"><h2>${b?'Edit bill':'New bill'}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
     <div class="seg" id="bseg"><button data-bfreq="monthly">Monthly</button><button data-bfreq="once">One-time</button></div>
     <div class="field"><label>Name</label><input id="bName" placeholder="Electricity" maxlength="40" value="${esc(b?b.name:'')}"></div>
-    <div class="field"><label>Amount</label><input id="bAmt" inputmode="decimal" placeholder="2500" value="${b?b.amount:''}"></div>
+    <div class="seg" id="bmode"><button data-bmode="ongoing">Every month</button><button data-bmode="inst">Installment</button></div>
+    <div id="instF">
+      <div class="flabel" style="margin-top:2px">I know the…</div>
+      <div class="seg" id="bent"><button data-bent="per">Monthly amount</button><button data-bent="total">Total amount</button></div>
+    </div>
+    <div class="field"><label id="bAmtL">Amount</label><input id="bAmt" inputmode="decimal" placeholder="2500" value="${b?b.amount:''}"></div>
+    <div id="instF2">
+      <div class="field"><label>Months</label><input id="bMonths" inputmode="numeric" placeholder="e.g. 12" value="${b&&instMonths(b)?instMonths(b):''}"></div>
+      <div class="field"><label>1st payment</label><input id="bStart" type="date" value="${b&&b.dueDate&&instMonths(b)?b.dueDate:ymd()}"></div>
+      <div class="field"><label>Already paid</label><input id="bPrior" inputmode="numeric" placeholder="Months paid before Tide (0)" value="${b&&instPrior(b)?instPrior(b):''}"></div>
+      <div class="card" id="instSum" style="padding:2px 14px;margin-top:10px"></div>
+    </div>
     <div class="field" id="bDayF"><label>Due day</label><input id="bDay" inputmode="numeric" placeholder="Every month on… (1–31)" value="${b&&b.freq!=='once'?b.dueDay:''}"></div>
     <div class="field" id="bDateF"><label>Due date</label><input id="bDate" type="date" value="${b&&b.dueDate?b.dueDate:ymd()}"></div>
     <button class="save" data-act="savebill" data-id="${b?b.id:''}">${b?'Save':'Add bill'}</button>
     ${b?`<button class="danger" data-act="delbill" data-id="${b.id}">Delete bill</button>`:''}`);
   drawBF();
 }
-let BF='monthly';
-function drawBF(){
-  $('#bDayF').style.display=BF==='monthly'?'flex':'none'; $('#bDateF').style.display=BF==='once'?'flex':'none';
-  document.querySelectorAll('#bseg button').forEach(x=>x.classList.toggle('on',x.dataset.bfreq===BF));
+let BF='monthly', BM='ongoing', BE='per', editBill=null;
+function instCalc(){
+  const amt=Math.round(+String(($('#bAmt')||{}).value||'').replace(/[^\d.]/g,'')*100)/100, n=parseInt(($('#bMonths')||{}).value)||0, st=($('#bStart')||{}).value||ymd();
+  const per=BE==='total'?(n?Math.round(amt/n*100)/100:0):amt, total=BE==='total'?amt:Math.round(amt*n*100)/100;
+  const prior=Math.max(0,parseInt(($('#bPrior')||{}).value)||0);
+  return {amt,n,st,per,total,prior,end:n?addMonths(st,n-1):''};
 }
+function drawBF(){
+  const inst=BF==='monthly'&&BM==='inst';
+  $('#bmode').style.display=BF==='monthly'?'grid':'none';
+  $('#instF').style.display=inst?'block':'none'; $('#instF2').style.display=inst?'block':'none';
+  $('#bDayF').style.display=BF==='monthly'&&!inst?'flex':'none'; $('#bDateF').style.display=BF==='once'?'flex':'none';
+  $('#bAmtL').textContent=inst?(BE==='total'?'Total':'Per month'):'Amount';
+  document.querySelectorAll('#bseg button').forEach(x=>x.classList.toggle('on',x.dataset.bfreq===BF));
+  document.querySelectorAll('#bmode button').forEach(x=>x.classList.toggle('on',x.dataset.bmode===BM));
+  document.querySelectorAll('#bent button').forEach(x=>x.classList.toggle('on',x.dataset.bent===BE));
+  if(inst){
+    const c=instCalc(), box=$('#instSum'); let rows='';
+    if(c.amt>0&&c.n>0){
+      rows=`<div class="kv"><span>Per month</span><span class="num">${money(c.per)}</span></div>
+        <div class="kv"><span>Months</span><span class="num">${c.n}</span></div>
+        <div class="kv"><span>${shortDate(c.st)} → ${shortDate(c.end)} ${c.end.slice(0,4)}</span><span class="num">due every ${ord(parseD(c.st).getDate())}</span></div>
+        <div class="kv" style="border:0;font-weight:650"><span style="color:var(--text)">Total</span><span class="num">${money(c.total)}</span></div>`;
+      const pc=Math.min(c.n,c.prior+(editBill?S.tx.filter(t=>t.billId===editBill.id).length:0));
+      rows+=`<div class="kv" style="border-top:1px solid var(--line)"><span>Paid</span><span class="num">${pc} of ${c.n} · ${money(pc*c.per)}</span></div>
+        <div class="kv" style="border:0;font-weight:650"><span style="color:var(--text)">Remaining</span><span class="num" style="color:var(--aqua)">${c.n-pc} months · ${money(Math.max(0,c.n-pc)*c.per)}</span></div>`;
+    } else rows='<div class="kv" style="border:0"><span>Enter the amount and number of months</span><span></span></div>';
+    box.innerHTML=rows;
+  }
+}
+document.addEventListener('input',e=>{if(['bAmt','bMonths','bStart','bPrior'].includes(e.target.id)&&BF==='monthly'&&BM==='inst')drawBF()});
 function openSettings(){
   const last=S.lastSync?new Date(S.lastSync).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Never';
   open(`<div class="sh-h"><h2>Settings</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
@@ -738,7 +790,7 @@ function toast(msg,undo){
 
 /* ================= Events ================= */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-act],[data-tab],[data-tx],[data-key],[data-type],[data-cat],[data-goalpick],[data-filter],[data-goal],[data-editgoal],[data-pay],[data-bill],[data-bfreq],[data-theme-pick],[data-acct],[data-acctpick],[data-paywith]');
+  const el=e.target.closest('[data-act],[data-tab],[data-tx],[data-key],[data-type],[data-cat],[data-goalpick],[data-filter],[data-goal],[data-editgoal],[data-pay],[data-bill],[data-bfreq],[data-theme-pick],[data-acct],[data-acctpick],[data-paywith],[data-bmode],[data-bent]');
   if(!el) return;
   const d=el.dataset;
   if(d.editgoal){e.stopPropagation();return openGoal(d.editgoal)}
@@ -759,6 +811,8 @@ document.addEventListener('click',e=>{
   if(d.acctpick){F.acct=d.acctpick;return drawTx()}
   if(d.acct) return openAcct(d.acct);
   if(d.bfreq){BF=d.bfreq;return drawBF()}
+  if(d.bmode){BM=d.bmode;return drawBF()}
+  if(d.bent){BE=d.bent;return drawBF()}
   if(d.themePick){S.theme=d.themePick;persist();applyTheme();document.querySelectorAll('#tseg button').forEach(x=>x.classList.toggle('on',x.dataset.themePick===S.theme));return}
   if(d.tab) return go(d.tab);
   if(d.tx) return openTx({id:d.tx});
@@ -802,6 +856,11 @@ document.addEventListener('click',e=>{
       const name=$('#bName').value.trim(), amount=Math.round(+String($('#bAmt').value).replace(/[^\d.]/g,'')*100)/100, day=Math.min(31,Math.max(1,parseInt($('#bDay').value)||1));
       if(!name) return $('#bName').focus();
       const old=S.bills.find(x=>x.id===d.id);
+      if(BF==='monthly'&&BM==='inst'){
+        const c=instCalc(); if(!(c.amt>0)) return $('#bAmt').focus(); if(!(c.n>0)) return $('#bMonths').focus();
+        put('bills',Object.assign({},old||{},{id:d.id||uid(),name,amount:c.per,freq:'inst:'+c.n+(c.prior?':'+Math.min(c.prior,c.n):''),dueDay:parseD(c.st).getDate(),dueDate:c.st}));
+        close(); return toast(old?'Bill saved':`Installment added · ${c.n} months`);
+      }
       const dueDate=BF==='once'?($('#bDate').value||ymd()):'';
       put('bills',Object.assign({},old||{},{id:d.id||uid(),name,amount:amount||0,freq:BF,dueDay:BF==='once'?parseD(dueDate).getDate():day,dueDate})); close(); return toast(old?'Bill saved':(BF==='once'?'One-time bill added':'Bill added'));
     }
