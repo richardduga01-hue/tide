@@ -309,7 +309,7 @@ const ACCTS=[
   {id:'acct_gcash',name:'GCash',mono:'G',c:['#3a95ff','#0b47b8']},
   {id:'acct_maricredit',name:'Maribank Credit',mono:'MB',c:['#3a2a24','#120c0a'],credit:true,sub:'Credit card'}
 ];
-const CREDIT_ID='acct_maricredit', CREDIT_DUE=7;
+const CREDIT_ID='acct_maricredit', CREDIT_CUT=16, CREDIT_DUE=7;
 const isCredit=id=>!!(ACCTS.find(a=>a.id===id)||{}).credit;
 const DEBIT=ACCTS.filter(a=>!a.credit);
 const isAcct=g=>String(g.id).startsWith('acct_');
@@ -322,14 +322,24 @@ const acctName=id=>(ACCTS.find(a=>a.id===id)||{}).name||'';
 const acctTxSum=id=>isCredit(id)
   ? S.tx.reduce((s,t)=>{const a=+t.amount||0; if(t.billId===id) return s-a; if(acctOf(t)!==id) return s; return s+(t.type==='income'?-a:a);},0)
   : S.tx.filter(t=>acctOf(t)===id).reduce((s,t)=>s+(t.type==='income'?1:-1)*(+t.amount||0),0);
+const r2=v=>Math.round(v*100)/100;
+function creditInfo(ref=new Date()){
+  const td=parseD(ymd(ref));
+  let C=new Date(td.getFullYear(),td.getMonth(),CREDIT_CUT); if(td<C) C=new Date(td.getFullYear(),td.getMonth()-1,CREDIT_CUT);
+  const Cs=ymd(C), D=new Date(C.getFullYear(),C.getMonth()+1,CREDIT_DUE), nextC=new Date(C.getFullYear(),C.getMonth()+1,CREDIT_CUT);
+  let stmt=acctBase(CREDIT_ID), paidAfter=0, unbilled=0;
+  S.tx.forEach(t=>{const a=+t.amount||0;
+    if(t.billId===CREDIT_ID){ if(t.date<=Cs) stmt-=a; else paidAfter+=a; return; }
+    if(acctOf(t)!==CREDIT_ID) return;
+    const v=t.type==='income'?-a:a; if(t.date<=Cs) stmt+=v; else unbilled+=v; });
+  return {cut:Cs, dueDate:ymd(D), nextCut:ymd(nextC), stmt:r2(stmt), paidAfter:r2(paidAfter), unbilled:r2(unbilled),
+    due:Math.max(0,r2(stmt-paidAfter)), days:Math.round((D-td)/864e5), outstanding:acctBal(CREDIT_ID)};
+}
 function creditBill(ref=new Date()){
-  const owed=acctBal(CREDIT_ID), td=parseD(ymd(ref));
-  const due=new Date(ref.getFullYear(),ref.getMonth()+(ref.getDate()>CREDIT_DUE?1:0),CREDIT_DUE);
-  const days=Math.round((due-td)/864e5), k=ym(ref);
-  const paidAmt=S.tx.filter(t=>t.billId===CREDIT_ID&&t.date.startsWith(k)).reduce((s,t)=>s+(+t.amount||0),0);
-  const b={id:CREDIT_ID,name:'Maribank Credit',dueDay:CREDIT_DUE,amount:owed>0.004?owed:paidAmt};
-  if(owed>0.004) return {b,paid:false,days,due:ymd(due),credit:true,thisMonth:true,show:true};
-  return paidAmt>0?{b,paid:true,days,due:ymd(due),credit:true,thisMonth:true,show:true}:null;
+  const ci=creditInfo(ref);
+  const b={id:CREDIT_ID,name:'Maribank Credit',dueDay:CREDIT_DUE,amount:ci.due>0?ci.due:ci.paidAfter};
+  if(ci.due>0) return {b,paid:false,days:ci.days,due:ci.dueDate,credit:true,thisMonth:true,show:true};
+  return ci.paidAfter>0?{b,paid:true,days:ci.days,due:ci.dueDate,credit:true,thisMonth:true,show:true}:null;
 }
 const acctBase=id=>+((S.goals.find(g=>g.id===id)||{}).target)||0;
 const acctBal=id=>Math.round((acctBase(id)+acctTxSum(id))*100)/100;
@@ -451,7 +461,7 @@ function renderHome(){
   const cb=creditBill(); const bills=S.bills.map(b=>({b,...billInfo(b)})).concat(cb?[cb]:[]).filter(x=>!x.paid).sort((a,b)=>a.days-b.days).slice(0,3);
   const recent=sortTx(S.tx).slice(0,6);
   const totalBal=DEBIT.reduce((s,a)=>s+acctBal(a.id),0);
-  const owed=acctBal(CREDIT_ID), ccA=ACCTS.find(a=>a.id===CREDIT_ID), ccB=creditBill();
+  const owed=acctBal(CREDIT_ID), ccA=ACCTS.find(a=>a.id===CREDIT_ID), ccI=creditInfo();
 
   $('#v-home').innerHTML=`
   <div class="bal-h"><div><div class="lbl eye-row">Total balance <button class="eye" data-act="eye" aria-label="${S.hide?'Show':'Hide'} amounts">${S.hide?ICON.eyeOff:ICON.eye}</button></div><div class="big num ${totalBal<0&&!S.hide?'r':''}">${totalBal<0&&!S.hide?'−':''}${splitMoney(totalBal)}</div></div>
@@ -460,7 +470,7 @@ function renderHome(){
     <div class="ac-top"><span class="mono">${a.mono}</span>${a.sub?`<span class="ac-lbl">${a.sub}</span>`:''}</div>
     <div><div class="ac-name">${a.name}</div><div class="ac-bal num">${miniMoney(v)}</div></div></button>`}).join('')}
     <button class="acard ccard" data-acct="${CREDIT_ID}" style="background:${acctGrad(ccA)}">
-      <div class="cc-l"><span class="mono">${ccA.mono}</span><div><div class="ac-name">Maribank Credit</div><div class="cc-sub">${owed>0.004?'Due '+shortDate(ccB.due):'Nothing due'}</div></div></div>
+      <div class="cc-l"><span class="mono">${ccA.mono}</span><div><div class="ac-name">Maribank Credit</div><div class="cc-sub">${ccI.due>0?'Due '+shortDate(ccI.dueDate)+' · '+money(ccI.due):'Next statement '+shortDate(ccI.nextCut)}</div></div></div>
       <div class="cc-r"><div class="ac-lbl">Outstanding balance</div><div class="ac-bal num">${miniMoney(owed)}</div></div></button></div>
   <div class="hero" style="padding:14px">
     <div class="lbl" style="margin:0 2px 10px">This month · ${now.toLocaleDateString('en-US',{month:'long'})}</div>
@@ -618,9 +628,13 @@ function saveTx(){
 
 function openPay(billId){
   const cc=billId===CREDIT_ID;
-  const b=cc?{id:CREDIT_ID,name:'Maribank Credit',amount:Math.max(0,acctBal(CREDIT_ID))}:S.bills.find(x=>x.id===billId); if(!b) return;
+  const ci=cc?creditInfo():null;
+  const b=cc?{id:CREDIT_ID,name:'Maribank Credit',amount:ci.due>0?ci.due:Math.max(0,ci.outstanding)}:S.bills.find(x=>x.id===billId); if(!b) return;
   open(`<div class="sh-h"><h2>Pay ${esc(b.name)}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
-    ${cc?`<div class="note" style="margin:0 2px">Outstanding balance: <b>${money(b.amount)}</b> · due ${shortDate(creditBill().due)}. Pay in full or enter a partial amount.</div>
+    ${cc?`<div class="card" style="padding:4px 14px;margin-bottom:4px">
+      <div class="kv"><span>Statement ${shortDate(ci.cut)} · due ${shortDate(ci.dueDate)}</span><span class="num">${money(ci.due)}</span></div>
+      <div class="kv" style="border:0"><span>Outstanding balance</span><span class="num">${money(ci.outstanding)}</span></div></div>
+    <div class="note" style="margin:6px 2px 0">${ci.due>0?'Amount due is filled in. You can pay more, or enter a partial amount.':'Nothing due right now. You can still pay early.'}</div>
     <div class="field"><label>Amount</label><input id="payAmt" inputmode="decimal" value="${(+b.amount).toFixed(2)}"></div>`
     :`<div class="amount num" style="padding-top:0"><span class="cur">${S.cur}</span>${(+b.amount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>`}
     <div class="flabel">Where should this be debited from?</div>
@@ -633,11 +647,15 @@ function openPay(billId){
 function openAcct(id){
   const a=ACCTS.find(x=>x.id===id); if(!a) return;
   const list=sortTx(S.tx.filter(t=>acctOf(t)===id||(a.credit&&t.billId===id))).slice(0,8);
-  if(a.credit){ const ow=acctBal(id), cb=creditBill();
+  if(a.credit){ const ow=acctBal(id), ci=creditInfo();
     return open(`<div class="sh-h"><h2>${a.name}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
     <div class="acard" style="width:100%;max-width:none;background:${acctGrad(a)};box-shadow:none;border:1px solid rgba(255,140,90,.35)">
       <div class="ac-top"><span class="ac-name">${a.name}</span><span class="mono" style="background:linear-gradient(145deg,#ff7a52,#d9411f)">${a.mono}</span></div>
-      <div><div class="ac-lbl">Outstanding balance</div><div class="ac-bal num" style="color:#ffb39a">${money(ow)}</div><div class="cc-sub" style="font-size:12px">${ow>0.004?'Bill due '+shortDate(cb.due)+' (every '+ord(CREDIT_DUE)+')':'Nothing due'}</div></div></div>
+      <div><div class="ac-lbl">Outstanding balance</div><div class="ac-bal num" style="color:#ffb39a">${money(ow)}</div></div></div>
+    <div class="card" style="padding:2px 14px;margin-top:10px">
+      <div class="kv"><span>Statement ${shortDate(ci.cut)} · due ${shortDate(ci.dueDate)}</span><span class="num ${ci.due>0&&ci.days<0?'r':''}">${ci.due>0?money(ci.due):'Paid'}</span></div>
+      <div class="kv" style="border:0"><span>Unbilled · next statement ${shortDate(ci.nextCut)}</span><span class="num">${money(ci.unbilled)}</span></div></div>
+    <div class="note" style="margin:6px 2px 0">Statement every ${ord(CREDIT_CUT)}, due on the ${ord(CREDIT_DUE)} of the next month.</div>
     ${ow>0.004?`<button class="save" data-pay="${id}">Pay bill</button>`:''}
     <button class="sub" data-act="acctadd" data-id="${id}">+ Add credit purchase</button>
     <div class="field"><label>Balance</label><input id="bal_${id}" inputmode="decimal" placeholder="${S.hide?'Correct outstanding balance':ow}"></div>
