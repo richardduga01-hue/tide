@@ -92,6 +92,14 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .deck .ac-bal small{font-size:10px}
 .deck .ac-top{gap:6px}
 .deck .acard:active{transform:scale(.97)}
+.deck .ccard{grid-column:1/-1;aspect-ratio:auto;flex-direction:row;align-items:center;padding:12px 14px;border:1px solid rgba(255,140,90,.35)}
+.deck .ccard::before{background:rgba(255,107,74,.22);width:150px;height:150px;right:-30px;top:-80px}
+.deck .ccard::after{background:rgba(255,107,74,.10)}
+.cc-l{display:flex;align-items:center;gap:10px;min-width:0}
+.cc-l .mono{background:linear-gradient(145deg,#ff7a52,#d9411f);border-color:rgba(255,255,255,.3)}
+.cc-sub{font-size:11px;opacity:.75;margin-top:1px}
+.cc-r{text-align:right}
+.deck .ccard .ac-bal{font-size:18px;color:#ffb39a}
 .ac-top{display:flex;justify-content:space-between;align-items:center}
 .ac-name{font-size:15px;font-weight:650;letter-spacing:.01em}
 .mono{height:34px;min-width:34px;padding:0 9px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:12.5px;letter-spacing:.04em;background:rgba(255,255,255,.22);backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.25)}
@@ -291,23 +299,38 @@ function dayLabel(s){
   return parseD(s).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
 }
 function monthName(k){const [y,m]=k.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'})}
-const sum=(a,type)=>a.filter(t=>t.type===type).reduce((s,t)=>s+(+t.amount||0),0);
+const sum=(a,type)=>a.filter(t=>t.type===type&&t.category!=='Card payment').reduce((s,t)=>s+(+t.amount||0),0);
 const ACCTS=[
   {id:'acct_cash',name:'Cash',mono:'₱',c:['#22a06b','#0b5a3b'],sub:'On hand'},
   {id:'acct_unionbank',name:'UnionBank',mono:'UB',c:['#ff9a2e','#d9480f']},
   {id:'acct_maribank',name:'Maribank',mono:'MB',c:['#ff6b4a','#b8321c']},
   {id:'acct_gotyme',name:'GoTyme',mono:'GT',c:['#26d7c7','#0a5f7a']},
   {id:'acct_cimb',name:'CIMB',mono:'CIMB',c:['#ef2b35','#7d0b12']},
-  {id:'acct_gcash',name:'GCash',mono:'G',c:['#3a95ff','#0b47b8']}
+  {id:'acct_gcash',name:'GCash',mono:'G',c:['#3a95ff','#0b47b8']},
+  {id:'acct_maricredit',name:'Maribank Credit',mono:'MB',c:['#3a2a24','#120c0a'],credit:true,sub:'Credit card'}
 ];
+const CREDIT_ID='acct_maricredit', CREDIT_DUE=7;
+const isCredit=id=>!!(ACCTS.find(a=>a.id===id)||{}).credit;
+const DEBIT=ACCTS.filter(a=>!a.credit);
 const isAcct=g=>String(g.id).startsWith('acct_');
 const GOALS=()=>S.goals.filter(g=>!isAcct(g));
-const ACCT_RE=new RegExp('(?:^| · )via ('+ACCTS.map(a=>a.name).join('|')+')$','i');
+const ACCT_RE=new RegExp('(?:^| · )via ('+ACCTS.map(a=>a.name).sort((x,y)=>y.length-x.length).join('|')+')$','i');
 const acctOf=t=>{const m=String(t.note||'').match(ACCT_RE);if(!m)return '';const a=ACCTS.find(x=>x.name.toLowerCase()===m[1].toLowerCase());return a?a.id:''};
 const cleanNote=t=>String(t.note||'').replace(ACCT_RE,'');
 const withAcct=(note,id)=>{const a=ACCTS.find(x=>x.id===id);note=String(note||'').replace(ACCT_RE,'');return a?(note?note+' · ':'')+'via '+a.name:note};
 const acctName=id=>(ACCTS.find(a=>a.id===id)||{}).name||'';
-const acctTxSum=id=>S.tx.filter(t=>acctOf(t)===id).reduce((s,t)=>s+(t.type==='income'?1:-1)*(+t.amount||0),0);
+const acctTxSum=id=>isCredit(id)
+  ? S.tx.reduce((s,t)=>{const a=+t.amount||0; if(t.billId===id) return s-a; if(acctOf(t)!==id) return s; return s+(t.type==='income'?-a:a);},0)
+  : S.tx.filter(t=>acctOf(t)===id).reduce((s,t)=>s+(t.type==='income'?1:-1)*(+t.amount||0),0);
+function creditBill(ref=new Date()){
+  const owed=acctBal(CREDIT_ID), td=parseD(ymd(ref));
+  const due=new Date(ref.getFullYear(),ref.getMonth()+(ref.getDate()>CREDIT_DUE?1:0),CREDIT_DUE);
+  const days=Math.round((due-td)/864e5), k=ym(ref);
+  const paidAmt=S.tx.filter(t=>t.billId===CREDIT_ID&&t.date.startsWith(k)).reduce((s,t)=>s+(+t.amount||0),0);
+  const b={id:CREDIT_ID,name:'Maribank Credit',dueDay:CREDIT_DUE,amount:owed>0.004?owed:paidAmt};
+  if(owed>0.004) return {b,paid:false,days,due:ymd(due),credit:true,thisMonth:true,show:true};
+  return paidAmt>0?{b,paid:true,days,due:ymd(due),credit:true,thisMonth:true,show:true}:null;
+}
 const acctBase=id=>+((S.goals.find(g=>g.id===id)||{}).target)||0;
 const acctBal=id=>Math.round((acctBase(id)+acctTxSum(id))*100)/100;
 const miniMoney=v=>{if(S.hide)return S.cur+'••••••';const n=Math.abs(v),sg=v<0?'−':'';
@@ -319,7 +342,7 @@ const acctGrad=a=>`linear-gradient(145deg,${a.c[0]},${a.c[1]})`;
 const goalName=id=>(S.goals.find(g=>g.id===id)||{}).name||'Savings';
 const goalSaved=id=>S.tx.filter(t=>t.type==='saving'&&t.goalId===id).reduce((s,t)=>s+(+t.amount||0),0);
 const txTitle=t=>t.type==='saving'?goalName(t.goalId):(t.billId?(cleanNote(t)||'Bill'):t.category||'Others');
-const txSub=t=>{const p=[];if(t.type==='saving')p.push('Saving');else p.push(t.billId?'Bill payment':t.category);const n=cleanNote(t);if(n&&!t.billId)p.push(n);const a=acctOf(t);if(a)p.push(acctName(a));return p.join(' · ')};
+const txSub=t=>{const p=[];if(t.type==='saving')p.push('Saving');else p.push(t.billId===CREDIT_ID?'Card payment':t.billId?'Bill payment':t.category);const n=cleanNote(t);if(n&&!t.billId)p.push(n);const a=acctOf(t);if(a)p.push(acctName(a));return p.join(' · ')};
 const avCls=t=>t.type==='income'?'in':t.type==='saving'?'sv':'';
 const initial=s=>(s||'?').trim().charAt(0).toUpperCase();
 
@@ -422,19 +445,23 @@ function renderHome(){
   const mi=sum(m,'income'), mo=sum(m,'expense'), ms=sum(m,'saving'), bal=mi-mo-ms;
   const di=sum(d,'income'), dout=sum(d,'expense')+sum(d,'saving'), dn=di-dout;
 
-  const cats={}; m.filter(t=>t.type==='expense').forEach(t=>{const c=t.billId?'Bills':t.category||'Others';cats[c]=(cats[c]||0)+ +t.amount});
+  const cats={}; m.filter(t=>t.type==='expense'&&t.category!=='Card payment').forEach(t=>{const c=t.billId?'Bills':t.category||'Others';cats[c]=(cats[c]||0)+ +t.amount});
   const top=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,4), max=top.length?top[0][1]:1;
 
-  const bills=S.bills.map(b=>({b,...billInfo(b)})).filter(x=>!x.paid).sort((a,b)=>a.days-b.days).slice(0,3);
+  const cb=creditBill(); const bills=S.bills.map(b=>({b,...billInfo(b)})).concat(cb?[cb]:[]).filter(x=>!x.paid).sort((a,b)=>a.days-b.days).slice(0,3);
   const recent=sortTx(S.tx).slice(0,6);
-  const totalBal=ACCTS.reduce((s,a)=>s+acctBal(a.id),0);
+  const totalBal=DEBIT.reduce((s,a)=>s+acctBal(a.id),0);
+  const owed=acctBal(CREDIT_ID), ccA=ACCTS.find(a=>a.id===CREDIT_ID), ccB=creditBill();
 
   $('#v-home').innerHTML=`
   <div class="bal-h"><div><div class="lbl eye-row">Total balance <button class="eye" data-act="eye" aria-label="${S.hide?'Show':'Hide'} amounts">${S.hide?ICON.eyeOff:ICON.eye}</button></div><div class="big num ${totalBal<0&&!S.hide?'r':''}">${totalBal<0&&!S.hide?'−':''}${splitMoney(totalBal)}</div></div>
     <button class="edit-b" data-act="balances">Update balances</button></div>
-  <div class="deck">${ACCTS.map(a=>{const v=acctBal(a.id);return `<button class="acard" data-acct="${a.id}" style="background:${acctGrad(a)}">
+  <div class="deck">${DEBIT.map(a=>{const v=acctBal(a.id);return `<button class="acard" data-acct="${a.id}" style="background:${acctGrad(a)}">
     <div class="ac-top"><span class="mono">${a.mono}</span>${a.sub?`<span class="ac-lbl">${a.sub}</span>`:''}</div>
-    <div><div class="ac-name">${a.name}</div><div class="ac-bal num">${miniMoney(v)}</div></div></button>`}).join('')}</div>
+    <div><div class="ac-name">${a.name}</div><div class="ac-bal num">${miniMoney(v)}</div></div></button>`}).join('')}
+    <button class="acard ccard" data-acct="${CREDIT_ID}" style="background:${acctGrad(ccA)}">
+      <div class="cc-l"><span class="mono">${ccA.mono}</span><div><div class="ac-name">Maribank Credit</div><div class="cc-sub">${owed>0.004?'Due '+shortDate(ccB.due):'Nothing due'}</div></div></div>
+      <div class="cc-r"><div class="ac-lbl">Owed</div><div class="ac-bal num">${miniMoney(owed)}</div></div></button></div>
   <div class="hero" style="padding:14px">
     <div class="lbl" style="margin:0 2px 10px">This month · ${now.toLocaleDateString('en-US',{month:'long'})}</div>
     <div class="trio">
@@ -498,21 +525,22 @@ function renderSavings(){
 
 function billRow(x){
   const {b,paid,days,once,due}=x;
-  const when=paid?(once?shortDate(due):''):days<0?`<span class="tag-over">Overdue ${-days}d</span>`:days===0?'<span class="tag-soon">Due today</span>':days<=3?`<span class="tag-soon">Due in ${days}d</span>`:once?`Due ${shortDate(due)}`:`Due on the ${ord(+b.dueDay)}`;
+  const when=paid?(once?shortDate(due):''):days<0?`<span class="tag-over">Overdue ${-days}d</span>`:days===0?'<span class="tag-soon">Due today</span>':days<=3?`<span class="tag-soon">Due in ${days}d</span>`:(once||x.credit)?`Due ${shortDate(due)}`:`Due on the ${ord(+b.dueDay)}`;
   return `<div class="row" data-bill="${b.id}"><div class="av">${esc(initial(b.name))}</div>
-    <div class="mid"><div class="t">${esc(b.name)}${once?'<span class="tag">One-time</span>':''}</div><div class="s num">${money(b.amount)}${when?' · '+when:''}</div></div>
+    <div class="mid"><div class="t">${esc(b.name)}${once?'<span class="tag">One-time</span>':''}${x.credit?'<span class="tag">Credit card</span>':''}</div><div class="s num">${money(b.amount)}${when?' · '+when:''}</div></div>
     ${paid?`<span class="paid">${ICON.check}Paid</span>`:`<button class="pay" data-pay="${b.id}">Pay</button>`}</div>`;
 }
 function ord(n){const s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])}
 
 function renderBills(){
-  const all=S.bills.map(b=>({b,...billInfo(b)})).filter(x=>x.show).sort((a,b)=>(a.paid-b.paid)||(a.days-b.days));
-  const mon=all.filter(x=>x.thisMonth), monthly=all.filter(x=>!x.once), once=all.filter(x=>x.once);
+  const cb=creditBill(); const all=S.bills.map(b=>({b,...billInfo(b)})).concat(cb?[cb]:[]).filter(x=>x.show).sort((a,b)=>(a.paid-b.paid)||(a.days-b.days));
+  const mon=all.filter(x=>x.thisMonth), monthly=all.filter(x=>!x.once&&!x.credit), once=all.filter(x=>x.once), cc=all.filter(x=>x.credit);
   const tot=mon.reduce((s,x)=>s+(+x.b.amount||0),0), paid=mon.filter(x=>x.paid).reduce((s,x)=>s+(+x.b.amount||0),0);
   $('#v-bills').innerHTML=`
   <div class="hero"><div class="lbl">Bills this month</div><div class="big num" style="margin-bottom:12px">${splitMoney(tot-paid)}</div>
     <div class="prog" style="margin-top:0"><i style="width:${tot?paid/tot*100:0}%"></i></div>
     <div class="goal-foot"><span>${money(paid,false)} paid</span><span>${mon.filter(x=>!x.paid).length} left</span></div></div>
+  ${cc.length?`<div class="sec"><div class="sec-h"><h3>Credit card</h3></div><div class="card list">${cc.map(billRow).join('')}</div></div>`:''}
   ${monthly.length?`<div class="sec"><div class="sec-h"><h3>Monthly</h3></div><div class="card list">${monthly.map(billRow).join('')}</div></div>`:''}
   ${once.length?`<div class="sec"><div class="sec-h"><h3>One-time</h3></div><div class="card list">${once.map(billRow).join('')}</div></div>`:''}
   <div class="sec"><button class="ghost" data-act="newbill">+ Add a bill</button></div>`;
@@ -567,7 +595,8 @@ function drawTx(){
   } else if(F.billId){ c.innerHTML=`<button class="chip on">Bills</button>`;
   } else c.innerHTML=CATS[F.type].map(k=>`<button class="chip ${F.cat===k?'on':''}" data-cat="${k}">${k}</button>`).join('');
   $('#acctLbl').textContent=F.type==='income'?'Received in':F.type==='saving'?'Taken from':'Paid from';
-  $('#accts').innerHTML=ACCTS.map(a=>`<button class="chip ${F.acct===a.id?'on':''}" data-acctpick="${a.id}"><span class="chip-dot" style="background:${a.c[0]}"></span>${a.name}</button>`).join('');
+  if(F.type!=='expense'&&isCredit(F.acct)) F.acct=S.lastAcct&&!isCredit(S.lastAcct)?S.lastAcct:'acct_cash';
+  $('#accts').innerHTML=ACCTS.filter(a=>F.type==='expense'||!a.credit).map(a=>`<button class="chip ${F.acct===a.id?'on':''}" data-acctpick="${a.id}"><span class="chip-dot" style="background:${a.c[0]}"></span>${a.name}</button>`).join('');
   document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.type===F.type));
   $('#fSave').disabled=!(+F.amt>0)||(F.type==='saving'&&!F.goalId);
 }
@@ -588,11 +617,14 @@ function saveTx(){
 }
 
 function openPay(billId){
-  const b=S.bills.find(x=>x.id===billId); if(!b) return;
+  const cc=billId===CREDIT_ID;
+  const b=cc?{id:CREDIT_ID,name:'Maribank Credit',amount:Math.max(0,acctBal(CREDIT_ID))}:S.bills.find(x=>x.id===billId); if(!b) return;
   open(`<div class="sh-h"><h2>Pay ${esc(b.name)}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
-    <div class="amount num" style="padding-top:0"><span class="cur">${S.cur}</span>${(+b.amount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+    ${cc?`<div class="note" style="margin:0 2px">Total owed: <b>${money(b.amount)}</b> · due ${shortDate(creditBill().due)}. Pay in full or enter a partial amount.</div>
+    <div class="field"><label>Amount</label><input id="payAmt" inputmode="decimal" value="${(+b.amount).toFixed(2)}"></div>`
+    :`<div class="amount num" style="padding-top:0"><span class="cur">${S.cur}</span>${(+b.amount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>`}
     <div class="flabel">Where should this be debited from?</div>
-    <div class="card">${ACCTS.map(a=>{const v=acctBal(a.id);return `<button class="acct-row" data-paywith="${a.id}" data-bill="${b.id}">
+    <div class="card">${DEBIT.map(a=>{const v=acctBal(a.id);return `<button class="acct-row" data-paywith="${a.id}" data-bill="${b.id}">
       <div class="av" style="background:${acctGrad(a)}">${a.mono}</div>
       <div class="mid"><div class="t">${a.name}${S.lastAcct===a.id?' <span class="tag">Last used</span>':''}</div>
       <div class="s num">${money(v)} available${v<+b.amount?' · <span class="low">not enough</span>':''}</div></div>
@@ -600,7 +632,18 @@ function openPay(billId){
 }
 function openAcct(id){
   const a=ACCTS.find(x=>x.id===id); if(!a) return;
-  const list=sortTx(S.tx.filter(t=>acctOf(t)===id)).slice(0,8);
+  const list=sortTx(S.tx.filter(t=>acctOf(t)===id||(a.credit&&t.billId===id))).slice(0,8);
+  if(a.credit){ const ow=acctBal(id), cb=creditBill();
+    return open(`<div class="sh-h"><h2>${a.name}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    <div class="acard" style="width:100%;max-width:none;background:${acctGrad(a)};box-shadow:none;border:1px solid rgba(255,140,90,.35)">
+      <div class="ac-top"><span class="ac-name">${a.name}</span><span class="mono" style="background:linear-gradient(145deg,#ff7a52,#d9411f)">${a.mono}</span></div>
+      <div><div class="ac-lbl">Owed</div><div class="ac-bal num" style="color:#ffb39a">${money(ow)}</div><div class="cc-sub" style="font-size:12px">${ow>0.004?'Bill due '+shortDate(cb.due)+' (every '+ord(CREDIT_DUE)+')':'Nothing due'}</div></div></div>
+    ${ow>0.004?`<button class="save" data-pay="${id}">Pay bill</button>`:''}
+    <button class="sub" data-act="acctadd" data-id="${id}">+ Add credit purchase</button>
+    <div class="field"><label>Owed now</label><input id="bal_${id}" inputmode="decimal" placeholder="${S.hide?'Correct amount owed':ow}"></div>
+    <button class="sub" data-act="savebalances">Correct amount owed</button>
+    <div class="flabel">Recent</div>
+    <div class="card list">${list.length?list.map(t=>txRow(t,true)).join(''):'<div class="empty">No credit purchases yet.</div>'}</div>`); }
   open(`<div class="sh-h"><h2>${a.name}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
     <div class="acard" style="width:100%;max-width:none;background:${acctGrad(a)};box-shadow:none">
       <div class="ac-top"><span class="ac-name">${a.name}</span><span class="mono">${a.mono}</span></div>
@@ -614,7 +657,7 @@ function openAcct(id){
 function openBalances(){
   open(`<div class="sh-h"><h2>Update balances</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
     <div class="note" style="margin:0 2px 6px">Enter how much is in each account right now. Leave blank to keep it.</div>
-    ${ACCTS.map(a=>`<div class="field"><label style="display:flex;align-items:center;gap:8px;min-width:100px"><span class="chip-dot" style="background:${a.c[0]};margin:0"></span>${a.name}</label>
+    ${ACCTS.map(a=>`<div class="field"><label style="display:flex;align-items:center;gap:8px;min-width:100px"><span class="chip-dot" style="background:${a.credit?'#ff6b4a':a.c[0]};margin:0"></span>${a.credit?'Maribank Credit (owed)':a.name}</label>
       <input id="bal_${a.id}" inputmode="decimal" placeholder="${money(acctBal(a.id))}"></div>`).join('')}
     <button class="save" data-act="savebalances">Save balances</button>`);
 }
@@ -682,6 +725,13 @@ document.addEventListener('click',e=>{
   const d=el.dataset;
   if(d.editgoal){e.stopPropagation();return openGoal(d.editgoal)}
   if(d.pay){ e.stopPropagation(); return openPay(d.pay); }
+  if(d.paywith&&d.bill===CREDIT_ID){
+    const amt=Math.round(+String(($('#payAmt')||{}).value||'').replace(/[^\d.]/g,'')*100)/100;
+    if(!(amt>0)) return toast('Enter an amount');
+    S.lastAcct=d.paywith;
+    const rec={id:uid(),type:'expense',category:'Card payment',amount:amt,note:withAcct('Maribank Credit payment',d.paywith),billId:CREDIT_ID,goalId:'',date:ymd()};
+    put('tx',rec); close(); return toast('Paid '+money(amt)+' · '+acctName(d.paywith),()=>del('tx',rec.id));
+  }
   if(d.paywith){
     const b=S.bills.find(x=>x.id===d.bill); if(!b) return;
     S.lastAcct=d.paywith;
@@ -700,6 +750,7 @@ document.addEventListener('click',e=>{
   if(d.goalpick){F.goalId=d.goalpick;return drawTx()}
   if(d.filter){actFilter=d.filter;return render()}
   if(d.goal) return openTx({type:'saving',goalId:d.goal});
+  if(d.bill===CREDIT_ID) return openAcct(CREDIT_ID);
   if(d.bill) return openBill(d.bill);
   switch(d.act){
     case 'close': return close();
