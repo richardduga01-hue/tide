@@ -505,12 +505,11 @@ function renderHome(){
   const totalBal=DEBIT.reduce((s,a)=>s+acctBal(a.id),0);
 
   $('#v-home').innerHTML=`
-  <div class="bal-h"><div><div class="lbl eye-row">Total balance <button class="eye" data-act="eye" aria-label="${S.hide?'Show':'Hide'} amounts">${S.hide?ICON.eyeOff:ICON.eye}</button></div><div class="big num ${totalBal<0&&!S.hide?'r':''}">${totalBal<0&&!S.hide?'−':''}${splitMoney(totalBal)}</div></div>
+  <div class="bal-h"><div><div class="lbl eye-row">Total balance <button class="eye" data-act="eye" aria-label="${S.hide?'Show':'Hide'} amounts">${S.hide?ICON.eyeOff:ICON.eye}</button><button class="eye" data-act="newacct" aria-label="Add card"><svg class="i" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="big num ${totalBal<0&&!S.hide?'r':''}">${totalBal<0&&!S.hide?'−':''}${splitMoney(totalBal)}</div></div>
     <button class="edit-b" data-act="balances">Update balances</button></div>
   <div class="deck">${DEBIT.map(a=>{const v=acctBal(a.id);return `<button class="acard" data-acct="${a.id}" style="background:${acctGrad(a)}">
     <div class="ac-top"><span class="mono">${esc(a.mono)}</span>${a.sub?`<span class="ac-lbl">${a.sub}</span>`:''}</div>
     <div><div class="ac-name">${esc(a.name)}</div><div class="ac-bal num">${miniMoney(v)}</div></div></button>`}).join('')}
-    <button class="acard addcard" data-act="newacct"><span class="plus">+</span><span>Add card</span></button>
     ${CREDITS.map(a=>{const ci=creditInfo(a.id),ow=acctBal(a.id);return `<button class="acard ccard" data-acct="${a.id}" style="background:${acctGrad(a)};border-color:${hexA(a.acc,.38)}">
       <div class="cc-l"><span class="mono" style="background:${monoBg(a)}">${esc(a.mono)}</span><div><div class="ac-name">${esc(a.name)}</div><div class="cc-sub">${ci.due>0?'Due '+shortDate(ci.dueDate)+' · '+money(ci.due):'Next statement '+shortDate(ci.nextCut)}</div></div></div>
       <div class="cc-r"><div class="ac-lbl">Outstanding balance</div><div class="ac-bal num" style="color:${a.acc}">${miniMoney(ow)}</div></div></button>`}).join('')}</div>
@@ -724,7 +723,8 @@ function openBalances(){
     <div class="note" style="margin:0 2px 6px">Enter how much is in each account right now. Leave blank to keep it.</div>
     ${ACCTS.map(a=>`<div class="field"><label style="display:flex;align-items:center;gap:8px;min-width:100px"><span class="chip-dot" style="background:${a.c[0]};margin:0"></span>${esc(a.name)}${a.credit?' <span class="tag">owed</span>':''}</label>
       <input id="bal_${a.id}" inputmode="decimal" placeholder="${money(acctBal(a.id))}"></div>`).join('')}
-    <button class="save" data-act="savebalances">Save balances</button>`);
+    <button class="save" data-act="savebalances">Save balances</button>
+    <button class="sub" data-act="newacct">+ Add card</button>`);
 }
 let AF={};
 function openAcctForm(id){
@@ -842,8 +842,9 @@ function openSettings(){
       <div class="kv"><span>Waiting to sync</span><span>${S.queue.length}</span></div>
       <div class="kv"><span>Last synced</span><span>${last}</span></div>
       <div class="kv"><span>Daily summary</span><span>9:00 PM by email</span></div>
-      <div class="kv"><span>App version</span><span>1.8 · Nov 28</span></div>
+      <div class="kv"><span>App version</span><span>1.9 · Nov 28</span></div>
     </div>
+    <button class="sub" data-act="newacct">+ Add card</button>
     <button class="sub" data-act="email">Send today's summary now</button>
     <button class="sub" data-act="export">Export CSV</button>
     ${configured()?'<button class="danger" data-act="logout">Log out</button>':''}
