@@ -36,7 +36,18 @@ html,body{transition:background .25s,color .25s}
 html,body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Inter,Helvetica,Arial,sans-serif;font-size:15px;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input{font:inherit;color:var(--text)}
-.num{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.num{font-variant-numeric:tabular-nums;letter-spacing:-.01em;font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:-20% -10% auto;height:70vh;pointer-events:none;z-index:-1;
+  background:radial-gradient(60% 50% at 80% 10%,rgba(46,230,214,.13),transparent 70%),radial-gradient(50% 40% at 0% 30%,rgba(19,183,201,.08),transparent 70%)}
+:root[data-theme=light] body::before{background:radial-gradient(60% 50% at 80% 10%,rgba(11,179,165,.12),transparent 70%),radial-gradient(50% 40% at 0% 30%,rgba(9,149,173,.06),transparent 70%)}
+button{transition:transform .15s ease,background-color .2s,opacity .2s}
+button:active{transform:scale(.96)}
+.wcard:active,.row:active,.acct-row:active{transform:none}
+.row:active,.acct-row:active{background:var(--card2)}
+.av svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.hdate{font-size:12.5px;color:var(--mute);margin-top:3px;letter-spacing:.01em}
+.sec-h h3{font-size:12px;letter-spacing:.14em}
+.card{transition:border-color .2s}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 #app{max-width:520px;margin:0 auto;min-height:100vh;padding:calc(var(--safeT) + 14px) 18px calc(var(--safeB) + 110px)}
@@ -60,7 +71,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   radial-gradient(120% 90% at 100% 0%,rgba(46,230,214,.22),transparent 55%),
   radial-gradient(80% 80% at 0% 100%,rgba(19,183,201,.12),transparent 60%),var(--card);border:1px solid var(--line2)}
 .lbl{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
-.big{font-size:40px;font-weight:700;letter-spacing:-.035em;margin:6px 0 16px}
+.big{font-size:42px;font-weight:700;letter-spacing:-.04em;margin:6px 0 16px}
 .big small{font-size:20px;color:var(--mute);font-weight:600}
 .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .trio>div{background:var(--inset);border:1px solid var(--line);border-radius:14px;padding:10px 11px}
@@ -215,7 +226,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 
 /* Bottom sheet */
 .wrap{position:fixed;inset:0;z-index:50;pointer-events:none}
-.wrap .bd{position:absolute;inset:0;background:rgba(0,0,0,.6);opacity:0;transition:opacity .25s}
+.wrap .bd{position:absolute;inset:0;background:rgba(0,0,0,.5);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .3s}
 .sheet{position:absolute;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;background:var(--sheet);border:1px solid var(--line2);border-bottom:0;border-radius:26px 26px 0 0;
   padding:10px 18px calc(var(--safeB) + 18px);transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.9,.25,1);max-height:94vh;overflow-y:auto}
 .wrap.open{pointer-events:auto}
@@ -249,7 +260,7 @@ input[type=date]{color-scheme:dark}
 .kv span:first-child{color:var(--mute)}
 
 /* Toast */
-.toast{position:fixed;left:50%;bottom:calc(var(--safeB) + 92px);transform:translate(-50%,20px);opacity:0;transition:.25s;z-index:60;
+.toast{position:fixed;left:50%;bottom:calc(var(--safeB) + 92px);transform:translate(-50%,20px);opacity:0;transition:.3s cubic-bezier(.2,.9,.25,1);z-index:60;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.35);
   background:var(--toastBg);color:var(--toastTx);border-radius:14px;padding:12px 16px;font-size:14px;font-weight:550;display:flex;gap:16px;align-items:center;white-space:nowrap;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .toast button{color:var(--toastBtn);font-weight:700}
@@ -267,7 +278,7 @@ input[type=date]{color-scheme:dark}
 <body>
 <div id="app">
   <header class="top">
-    <div class="hi"><div class="brand">TIDE</div><div class="hello" id="hello">Hello</div></div>
+    <div class="hi"><div class="brand">TIDE</div><div class="hello" id="hello">Hello</div><div class="hdate" id="hdate"></div></div>
     <button class="pill" data-act="sync"><span class="dot" id="dot"></span><span id="syncTxt">Synced</span></button>
     <button class="ibtn" data-act="settings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
   </header>
@@ -421,6 +432,31 @@ const goalName=id=>(S.goals.find(g=>g.id===id)||{}).name||'Savings';
 const goalSaved=id=>S.tx.filter(t=>t.type==='saving'&&t.goalId===id).reduce((s,t)=>s+(+t.amount||0),0);
 const txTitle=t=>t.type==='transfer'?'Transfer':t.type==='saving'?goalName(t.goalId):(t.billId?(cleanNote(t)||'Bill'):t.category||'Others');
 const txSub=t=>{if(t.type==='transfer')return acctName(acctOf(t))+' → '+acctName(transferTo(t));const p=[];if(t.type==='saving')p.push('Saving');else p.push(isCredit(t.billId)?'Card payment':t.billId?'Bill payment':t.category);const n=cleanNote(t);if(n&&!t.billId)p.push(n);const a=acctOf(t);if(a)p.push(acctName(a));return p.join(' · ')};
+const CI={
+  food:['#ffa94d','<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 2-3 5s1 4 3 4v9"/>'],
+  transport:['#6db3ff','<path d="M4 13l2-5h12l2 5v4H4z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/>'],
+  bills:['#f5cd6b','<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>'],
+  shopping:['#ff7ab4','<path d="M5 8h14l-1 13H6zM9 8a3 3 0 0 1 6 0"/>'],
+  health:['#ff5a63','<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>'],
+  fun:['#b69cff','<path d="M12 3l2.4 5.6 6.1.6-4.6 4 1.4 6-5.3-3.2-5.3 3.2 1.4-6-4.6-4 6.1-.6z"/>'],
+  family:['#3ccf8e','<path d="M4 11l8-7 8 7v9H4zM10 20v-5h4v5"/>'],
+  load:['#2ee6d6','<path d="M4 9a12 12 0 0 1 16 0M7 12.5a7.5 7.5 0 0 1 10 0M10 16a3 3 0 0 1 4 0"/><circle cx="12" cy="19" r=".6" fill="currentColor"/>'],
+  others:['#a9b8c9','<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>'],
+  salary:['#2ee6d6','<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>'],
+  freelance:['#2ee6d6','<path d="M5 6h14v9H5zM3 18h18"/>'],
+  business:['#2ee6d6','<path d="M4 19V9M10 19V5M16 19v-7M3 19h18"/>'],
+  gift:['#2ee6d6','<path d="M4 10h16v4H4zM5 14h14v6H5zM12 10v10M12 10c-2-4-6-3-4 0M12 10c2-4 6-3 4 0"/>'],
+  income:['#2ee6d6','<path d="M12 19V5M6 11l6-6 6 6"/>'],
+  saving:['#8fd3ff','<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>'],
+  transfer:['#b9a8ff','<path d="M5 9h13l-3-3M19 15H6l3 3"/>'],
+  card:['#ff7a5c','<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10h18M7 15h3"/>'],
+  bill:['#f5cd6b','<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>'],
+  inst:['#f5cd6b','<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/>']
+};
+const catKey=t=>{if(t.type==='transfer')return 'transfer';if(t.type==='saving')return 'saving';if(t.category==='Card payment')return 'card';if(t.billId)return 'bill';
+  const k=String(t.category||'').toLowerCase().split(/[ &]/)[0];if(CI[k])return k;return t.type==='income'?'income':'others'};
+function avHtml(key,fallback){const c=CI[key];if(!c)return `<div class="av">${esc(fallback||'?')}</div>`;
+  return `<div class="av" style="background:${hexA(c[0],.13)};color:${c[0]};border-color:transparent"><svg viewBox="0 0 24 24">${c[1]}</svg></div>`}
 const avCls=t=>t.type==='income'?'in':t.type==='saving'?'sv':t.type==='transfer'?'tr':'';
 const initial=s=>(s||'?').trim().charAt(0).toUpperCase();
 
@@ -524,7 +560,7 @@ const ICON={
 };
 function splitMoney(n){if(S.hide)return money(n);const s=money(n);const i=s.lastIndexOf('.');return `${s.slice(0,i)}<small>${s.slice(i)}</small>`}
 function txRow(t,showDate){
-  return `<button class="row" data-tx="${t.id}"><div class="av ${avCls(t)}">${esc(initial(txTitle(t)))}</div>
+  return `<button class="row" data-tx="${t.id}">${avHtml(catKey(t),initial(txTitle(t)))}
   <div class="mid"><div class="t">${esc(txTitle(t))}</div><div class="s">${esc(txSub(t))}${showDate?' · '+dayLabel(t.date):''}</div></div>
   <div class="amt num ${t.type==='income'?'a':t.type==='saving'?'b':''}">${signed(t)}</div></button>`;
 }
@@ -623,7 +659,7 @@ function renderSavings(){
 function billRow(x){
   const {b,paid,days,once,due}=x;
   const when=x.inst&&x.notStarted?`Starts ${shortDate(x.start)}`:paid?(once?shortDate(due):''):days<0?`<span class="tag-over">Overdue ${-days}d</span>`:days===0?'<span class="tag-soon">Due today</span>':days<=3?`<span class="tag-soon">Due in ${days}d</span>`:(once||x.credit)?`Due ${shortDate(due)}`:`Due on the ${ord(+b.dueDay)}`;
-  return `<div class="row" data-bill="${b.id}"><div class="av">${esc(initial(b.name))}</div>
+  return `<div class="row" data-bill="${b.id}">${avHtml(x.credit?'card':x.inst?'inst':'bill',initial(b.name))}
     <div class="mid"><div class="t">${esc(b.name)}${once?'<span class="tag">One-time</span>':''}${x.credit?'<span class="tag">Credit card</span>':''}${x.inst?'<span class="tag">Installment</span>':''}</div><div class="s num">${money(b.amount)}${x.inst?'/mo':''}${when?' · '+when:''}${x.inst&&paid?' · ends '+monYr(x.end):''}</div>
     ${x.inst?`<div class="s num" style="color:var(--text);opacity:.85">${Math.min(x.paidCount,x.inst)} of ${x.inst} paid · ${money(Math.max(0,x.inst-x.paidCount)*b.amount)} left</div>
     <div class="prog" style="margin-top:6px;height:4px"><i style="width:${Math.min(100,x.paidCount/x.inst*100)}%"></i></div>`:''}</div>
@@ -645,10 +681,18 @@ function renderBills(){
   <div class="sec"><button class="ghost" data-act="newbill">+ Add a bill</button></div>`;
 }
 
+let COUNTED=false;
+function countUp(){
+  if(COUNTED||S.hide) return; const el=document.querySelector('#v-home .bal-h .big'); if(!el) return;
+  const target=DEBIT.reduce((s,a)=>s+acctBal(a.id),0); if(!target) return; COUNTED=true; const t0=performance.now(), D=900;
+  const step=now=>{const p=Math.min(1,(now-t0)/D), e=1-Math.pow(1-p,3); el.innerHTML=(target<0?'−':'')+splitMoney(target*e); if(p<1) requestAnimationFrame(step);};
+  requestAnimationFrame(step);
+}
 function render(){
   buildAccts();
-  setTimeout(()=>layoutWallet(false),0);
+  setTimeout(()=>{layoutWallet(false); if(tab==='home') countUp();},0);
   const h=new Date().getHours();
+  $('#hdate').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
   $('#hello').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(S.name?', '+S.name:'');
   ({home:renderHome,activity:renderActivity,savings:renderSavings,bills:renderBills})[tab]();
   status();
@@ -944,7 +988,7 @@ function openSettings(){
       <div class="kv"><span>Waiting to sync</span><span>${S.queue.length}</span></div>
       <div class="kv"><span>Last synced</span><span>${last}</span></div>
       <div class="kv"><span>Daily summary</span><span>9:00 PM by email</span></div>
-      <div class="kv"><span>App version</span><span>2.4 · Nov 29</span></div>
+      <div class="kv"><span>App version</span><span>2.5 · Nov 29</span></div>
     </div>
     <button class="sub" data-act="newacct">+ Add card</button>
     <button class="sub" data-act="email">Send today's summary now</button>
