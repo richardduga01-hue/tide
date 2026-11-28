@@ -76,11 +76,15 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .eye:active{background:var(--card2)}
 .edit-b{font-size:13px;color:var(--aqua);padding:6px 2px}
 .wallet{position:relative;margin:2px 0 18px;padding-bottom:2px}
-.wcard{position:relative;height:54px;border-radius:20px;padding:0 16px;color:#fff;overflow:hidden;cursor:pointer;border:1px solid rgba(255,255,255,.08);
+.wcard{position:relative;height:58px;border-radius:20px 20px 0 0;padding:0 16px;color:#fff;overflow:hidden;cursor:pointer;border:1px solid rgba(255,255,255,.08);
   box-shadow:0 -6px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.22);transition:height .38s cubic-bezier(.2,.9,.25,1),margin-top .38s cubic-bezier(.2,.9,.25,1),transform .2s}
-.wcard+.wcard{margin-top:-10px}
-.wcard.open{height:178px}
-.wcard.open+.wcard{margin-top:8px}
+.wcard+.wcard{margin-top:-14px}
+.wcard.open{height:182px;border-radius:20px}
+.wcard:last-child{border-radius:20px;height:64px}
+.wcard:last-child.open{height:182px}
+.wcard{box-shadow:0 -10px 22px -6px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.06)}
+.wallet::after{content:"";display:block;height:2px}
+.wcard.open+.wcard{margin-top:10px;border-top-left-radius:20px;border-top-right-radius:20px}
 .wcard.open{transform:none}
 .wcard:active{transform:scale(.985)}
 .wcard::before{content:"";position:absolute;width:200px;height:200px;border-radius:50%;right:-70px;top:-120px;background:rgba(255,255,255,.12)}
@@ -911,7 +915,7 @@ function openSettings(){
       <div class="kv"><span>Waiting to sync</span><span>${S.queue.length}</span></div>
       <div class="kv"><span>Last synced</span><span>${last}</span></div>
       <div class="kv"><span>Daily summary</span><span>9:00 PM by email</span></div>
-      <div class="kv"><span>App version</span><span>2.2 · Nov 28</span></div>
+      <div class="kv"><span>App version</span><span>2.3 · Nov 28</span></div>
     </div>
     <button class="sub" data-act="newacct">+ Add card</button>
     <button class="sub" data-act="email">Send today's summary now</button>
