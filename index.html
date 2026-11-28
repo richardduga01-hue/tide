@@ -93,8 +93,18 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .w-bal small{font-size:11px;opacity:.75}
 .w-body{height:138px;display:flex;flex-direction:column;justify-content:space-between;padding:6px 0 16px}
 .w-body .ac-bal{font-size:30px}
-.w-foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;opacity:.85}
-.w-more{font-weight:650;background:rgba(255,255,255,.16);padding:5px 10px;border-radius:99px}
+.w-foot{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.w-acts{display:flex;gap:6px}
+.w-act{font-size:12px;font-weight:650;color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.18);padding:6px 10px;border-radius:99px;backdrop-filter:blur(6px);white-space:nowrap}
+.w-act:active{background:rgba(255,255,255,.28)}
+.w-info{opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:8px}
+.w-shine{position:absolute;inset:0;z-index:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.10) 45%,transparent 60%);pointer-events:none}
+.w-ico{position:absolute;right:0;top:6px;display:flex;align-items:center;gap:10px}
+.nfc{width:22px;height:22px;fill:none;stroke:rgba(255,255,255,.75);stroke-width:1.8;stroke-linecap:round}
+.emv{width:34px;height:26px;border-radius:6px;background:linear-gradient(135deg,#f3d58a,#b8913e 55%,#e9c977);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);position:relative;overflow:hidden}
+.emv::before{content:"";position:absolute;inset:7px 0;border-top:1px solid rgba(0,0,0,.3);border-bottom:1px solid rgba(0,0,0,.3)}
+.emv::after{content:"";position:absolute;inset:0 11px;border-left:1px solid rgba(0,0,0,.3);border-right:1px solid rgba(0,0,0,.3)}
+.wcard:not(.open) .w-acts{pointer-events:none}
 .deck{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
 .deck::-webkit-scrollbar{display:none}
 .acard{flex:none;width:76%;max-width:330px;aspect-ratio:1.62;scroll-snap-align:start;border-radius:22px;padding:18px;position:relative;overflow:hidden;color:#fff;text-align:left;
@@ -158,6 +168,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .list .row+.row{border-top:1px solid var(--line)}
 .av{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:14px;background:var(--card2);color:var(--text);border:1px solid var(--line2)}
 .av.in{background:var(--aquaT);color:var(--aqua);border-color:transparent}
+.av.tr{background:rgba(180,160,255,.12);color:#b9a8ff;border-color:transparent}
 .av.sv{background:var(--blueT);color:var(--blue);border-color:transparent}
 .mid{flex:1;min-width:0}
 .mid .t{font-size:15px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -318,7 +329,7 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function money(n,dec=true){if(S.hide)return S.cur+'••••••';const v=Math.round(Math.abs(+n||0)*100)/100;const f=dec||v%1?2:0;return S.cur+v.toLocaleString('en-US',{minimumFractionDigits:f,maximumFractionDigits:f})}
 function short(n){if(S.hide)return S.cur+'••••••';return S.cur+Math.round(Math.abs(+n||0)).toLocaleString('en-US')}
-function signed(t){return (t.type==='income'?'+':'−')+money(t.amount)}
+function signed(t){return (t.type==='transfer'?'⇄ ':t.type==='income'?'+':'−')+money(t.amount)}
 function parseD(s){const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)}
 function dayLabel(s){
   const t=ymd(), y=ymd(new Date(Date.now()-864e5));
@@ -366,9 +377,11 @@ const acctOf=t=>{const m=String(t.note||'').match(ACCT_RE);if(!m)return '';const
 const cleanNote=t=>String(t.note||'').replace(ACCT_RE,'');
 const withAcct=(note,id)=>{const a=acctById(id);note=String(note||'').replace(ACCT_RE,'');return a?(note?note+' · ':'')+'via '+a.name:note};
 const acctName=id=>(acctById(id)||{}).name||'';
+const TO_RE=()=>new RegExp('^(?:.* · )?to ('+ALL.map(a=>reEsc(a.name)).sort((x,y)=>y.length-x.length).join('|')+')$','i');
+const transferTo=t=>{if(t.type!=='transfer')return '';const m=cleanNote(t).match(TO_RE());if(!m)return '';const a=ALL.find(x=>x.name.toLowerCase()===m[1].toLowerCase());return a?a.id:''};
 const acctTxSum=id=>isCredit(id)
   ? S.tx.reduce((s,t)=>{const a=+t.amount||0; if(t.billId===id) return s-a; if(acctOf(t)!==id) return s; return s+(t.type==='income'?-a:a);},0)
-  : S.tx.filter(t=>acctOf(t)===id).reduce((s,t)=>s+(t.type==='income'?1:-1)*(+t.amount||0),0);
+  : S.tx.reduce((s,t)=>{const a=+t.amount||0; if(acctOf(t)===id) s+=(t.type==='income'?1:-1)*a; if(t.type==='transfer'&&transferTo(t)===id) s+=a; return s;},0);
 const r2=v=>Math.round(v*100)/100;
 function creditInfo(id,ref=new Date()){
   const ac=acctById(id)||{cut:16,due:7}, td=parseD(ymd(ref));
@@ -400,9 +413,9 @@ const acctGrad=a=>a.credit?`radial-gradient(130% 150% at 100% 0%,${hexA(a.acc,.3
 const monoBg=a=>`linear-gradient(145deg,${a.c[0]},${a.c[1]})`;
 const goalName=id=>(S.goals.find(g=>g.id===id)||{}).name||'Savings';
 const goalSaved=id=>S.tx.filter(t=>t.type==='saving'&&t.goalId===id).reduce((s,t)=>s+(+t.amount||0),0);
-const txTitle=t=>t.type==='saving'?goalName(t.goalId):(t.billId?(cleanNote(t)||'Bill'):t.category||'Others');
-const txSub=t=>{const p=[];if(t.type==='saving')p.push('Saving');else p.push(isCredit(t.billId)?'Card payment':t.billId?'Bill payment':t.category);const n=cleanNote(t);if(n&&!t.billId)p.push(n);const a=acctOf(t);if(a)p.push(acctName(a));return p.join(' · ')};
-const avCls=t=>t.type==='income'?'in':t.type==='saving'?'sv':'';
+const txTitle=t=>t.type==='transfer'?'Transfer':t.type==='saving'?goalName(t.goalId):(t.billId?(cleanNote(t)||'Bill'):t.category||'Others');
+const txSub=t=>{if(t.type==='transfer')return acctName(acctOf(t))+' → '+acctName(transferTo(t));const p=[];if(t.type==='saving')p.push('Saving');else p.push(isCredit(t.billId)?'Card payment':t.billId?'Bill payment':t.category);const n=cleanNote(t);if(n&&!t.billId)p.push(n);const a=acctOf(t);if(a)p.push(acctName(a));return p.join(' · ')};
+const avCls=t=>t.type==='income'?'in':t.type==='saving'?'sv':t.type==='transfer'?'tr':'';
 const initial=s=>(s||'?').trim().charAt(0).toUpperCase();
 
 function billInfo(b, ref=new Date()){
@@ -530,9 +543,15 @@ function renderHome(){
   <div class="wallet">${ACCTS.map((a,i)=>{const v=acctBal(a.id),ci=a.credit?creditInfo(a.id):null;
     return `<div class="wcard ${a.credit?'wcredit':''} ${S.wOpen===a.id?'open':''}" data-wc="${a.id}" style="background:${acctGrad(a)};z-index:${i+1};${a.credit?'border-color:'+hexA(a.acc,.38):''}">
       <div class="w-top"><span class="mono" ${a.credit?`style="background:${monoBg(a)}"`:''}>${esc(a.mono)}</span><span class="w-name">${esc(a.name)}</span><span class="w-bal num" ${a.credit?`style="color:${a.acc}"`:''}>${miniMoney(a.credit?v:v)}</span></div>
+      <div class="w-shine"></div>
       <div class="w-body">
+        <div class="w-ico">${a.credit?'<span class="emv"></span>':''}<svg viewBox="0 0 24 24" class="nfc"><path d="M8.5 7.5a6.5 6.5 0 0 1 0 9M12 5a10 10 0 0 1 0 14M5 10a3 3 0 0 1 0 4"/></svg></div>
         <div><div class="ac-lbl">${a.credit?'Outstanding balance':(a.sub||'Available')}</div><div class="ac-bal num" ${a.credit?`style="color:${a.acc}"`:''}>${splitMoney(v)}</div></div>
-        <div class="w-foot"><span>${a.credit?(ci.due>0?'Due '+shortDate(ci.dueDate)+' · '+money(ci.due):'Next statement '+shortDate(ci.nextCut)):(a.custom?'Bank / e-wallet':'')}</span><span class="w-more">Details ›</span></div>
+        <div class="w-foot"><span class="w-info">${a.credit?(ci.due>0?'Due '+shortDate(ci.dueDate)+' · '+money(ci.due):'Next statement '+shortDate(ci.nextCut)):(a.sub||'')}</span>
+          <span class="w-acts">${a.credit
+            ?`<button class="w-act" data-act="acctadd" data-id="${a.id}">＋ Purchase</button>${acctBal(a.id)>0.004?`<button class="w-act" data-pay="${a.id}">Pay</button>`:''}`
+            :`<button class="w-act" data-act="acctadd" data-id="${a.id}">＋ Add</button><button class="w-act" data-act="transfer" data-id="${a.id}">⇄ Transfer</button>`}
+            <button class="w-act w-more" data-act="acctdetail" data-id="${a.id}">Details</button></span></div>
       </div></div>`}).join('')}</div>
   <div class="hero" style="padding:14px">
     <div class="lbl" style="margin:0 2px 10px">This month · ${now.toLocaleDateString('en-US',{month:'long'})}</div>
@@ -566,7 +585,7 @@ function renderActivity(){
   const mi=sum(m,'income'), mo=sum(m,'expense')+sum(m,'saving');
   if(actFilter!=='all') m=m.filter(t=>t.type===actFilter);
   const groups={}; sortTx(m).forEach(t=>(groups[t.date]=groups[t.date]||[]).push(t));
-  const f=[['all','All'],['expense','Expenses'],['income','Income'],['saving','Savings']];
+  const f=[['all','All'],['expense','Expenses'],['income','Income'],['saving','Savings'],['transfer','Transfers']];
   $('#v-activity').innerHTML=`
   <div class="month"><button class="ibtn" data-act="mprev">${ICON.chev(0)}</button><div style="text-align:center"><b>${monthName(actMonth)}</b>
     <div class="note" style="margin:2px 0 0"><span class="a">+${money(mi,false)}</span> · −${money(mo,false)}</div></div>
@@ -747,6 +766,33 @@ function openBalances(){
     <button class="save" data-act="savebalances">Save balances</button>
     <button class="sub" data-act="newacct">+ Add card</button>`);
 }
+let TR={};
+function openTransfer(from){
+  TR={from:from||S.lastAcct||'acct_cash',to:''}; if(isCredit(TR.from)) TR.from='acct_cash';
+  open(`<div class="sh-h"><h2>Transfer</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    <div class="note" style="margin:0 2px 8px">Move money between your own accounts. It won’t count as spending.</div>
+    <div class="field"><label>Amount</label><input id="trAmt" inputmode="decimal" placeholder="0.00"></div>
+    <div class="flabel">From</div><div class="chips" id="trF"></div>
+    <div class="flabel">To</div><div class="chips" id="trT"></div>
+    <div class="field"><label>Note</label><input id="trNote" maxlength="40" placeholder="Optional (e.g. Cash in)"></div>
+    <div class="field"><label>Date</label><input id="trDate" type="date" value="${ymd()}"></div>
+    <button class="save" data-act="savetransfer">Transfer</button>`);
+  drawTR(); setTimeout(()=>$('#trAmt')&&$('#trAmt').focus(),300);
+}
+function drawTR(){
+  const chip=(a,k,on)=>`<button class="chip ${on?'on':''}" data-${k}="${a.id}"><span class="chip-dot" style="background:${a.c[0]}"></span>${esc(a.name)}</button>`;
+  $('#trF').innerHTML=DEBIT.map(a=>chip(a,'trf',TR.from===a.id)).join('');
+  $('#trT').innerHTML=DEBIT.filter(a=>a.id!==TR.from).map(a=>chip(a,'trt',TR.to===a.id)).join('');
+}
+function openTransferView(t){
+  open(`<div class="sh-h"><h2>Transfer</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    <div class="amount num" style="padding-top:0"><span class="cur">${S.cur}</span>${(+t.amount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+    <div class="card" style="padding:2px 14px">
+      <div class="kv"><span>From</span><span>${esc(acctName(acctOf(t)))}</span></div>
+      <div class="kv"><span>To</span><span>${esc(acctName(transferTo(t)))}</span></div>
+      <div class="kv" style="border:0"><span>Date</span><span>${dayLabel(t.date)}</span></div></div>
+    <button class="danger" data-act="deltr" data-id="${t.id}">Delete transfer</button>`);
+}
 let AF={};
 function openAcctForm(id){
   const a=id?acctById(id):null;
@@ -863,7 +909,7 @@ function openSettings(){
       <div class="kv"><span>Waiting to sync</span><span>${S.queue.length}</span></div>
       <div class="kv"><span>Last synced</span><span>${last}</span></div>
       <div class="kv"><span>Daily summary</span><span>9:00 PM by email</span></div>
-      <div class="kv"><span>App version</span><span>2.0 · Nov 28</span></div>
+      <div class="kv"><span>App version</span><span>2.1 · Nov 28</span></div>
     </div>
     <button class="sub" data-act="newacct">+ Add card</button>
     <button class="sub" data-act="email">Send today's summary now</button>
@@ -882,7 +928,7 @@ function toast(msg,undo){
 
 /* ================= Events ================= */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-act],[data-tab],[data-tx],[data-key],[data-type],[data-cat],[data-goalpick],[data-filter],[data-goal],[data-editgoal],[data-pay],[data-bill],[data-bfreq],[data-theme-pick],[data-acct],[data-acctpick],[data-paywith],[data-bmode],[data-bent],[data-aft],[data-afp],[data-wc]');
+  const el=e.target.closest('[data-act],[data-tab],[data-tx],[data-key],[data-type],[data-cat],[data-goalpick],[data-filter],[data-goal],[data-editgoal],[data-pay],[data-bill],[data-bfreq],[data-theme-pick],[data-acct],[data-acctpick],[data-paywith],[data-bmode],[data-bent],[data-aft],[data-afp],[data-wc],[data-trf],[data-trt]');
   if(!el) return;
   const d=el.dataset;
   if(d.editgoal){e.stopPropagation();return openGoal(d.editgoal)}
@@ -905,16 +951,18 @@ document.addEventListener('click',e=>{
   if(d.bfreq){BF=d.bfreq;return drawBF()}
   if(d.bmode){BM=d.bmode;return drawBF()}
   if(d.wc){
-    const el=e.target.closest('.wcard'); if(el.classList.contains('open')) return openAcct(d.wc);
-    S.wOpen=d.wc; document.querySelectorAll('.wcard').forEach(c=>c.classList.toggle('open',c===el));
+    const el=e.target.closest('.wcard'), wasOpen=el.classList.contains('open');
+    S.wOpen=wasOpen?'':d.wc; document.querySelectorAll('.wcard').forEach(c=>c.classList.toggle('open',!wasOpen&&c===el));
     if(navigator.vibrate) navigator.vibrate(6); return;
   }
+  if(d.trf){TR.from=d.trf;if(TR.to===TR.from)TR.to='';return drawTR()}
+  if(d.trt){TR.to=d.trt;return drawTR()}
   if(d.aft){AF.t=d.aft;return drawAF()}
   if(d.afp){AF.p=d.afp;return drawAF()}
   if(d.bent){BE=d.bent;return drawBF()}
   if(d.themePick){S.theme=d.themePick;persist();applyTheme();document.querySelectorAll('#tseg button').forEach(x=>x.classList.toggle('on',x.dataset.themePick===S.theme));return}
   if(d.tab) return go(d.tab);
-  if(d.tx) return openTx({id:d.tx});
+  if(d.tx){const t=S.tx.find(x=>x.id===d.tx); if(t&&t.type==='transfer') return openTransferView(t); return openTx({id:d.tx});}
   if(d.key) return key(d.key);
   if(d.type){F.type=d.type;if(d.type!=='saving')F.cat=CATS[d.type][0];else if(!F.goalId&&GOALS()[0])F.goalId=GOALS()[0].id;return drawTx()}
   if(d.cat){F.cat=d.cat;return drawTx()}
@@ -928,6 +976,16 @@ document.addEventListener('click',e=>{
     case 'eye': S.hide=!S.hide; persist(); render(); if(navigator.vibrate) navigator.vibrate(8); return;
     case 'balances': return openBalances();
     case 'newacct': return openAcctForm();
+    case 'acctdetail': return openAcct(d.id);
+    case 'transfer': return openTransfer(d.id);
+    case 'savetransfer': {
+      const amt=Math.round(+String($('#trAmt').value).replace(/[^\d.]/g,'')*100)/100;
+      if(!(amt>0)) return $('#trAmt').focus(); if(!TR.from||!TR.to||TR.from===TR.to) return toast('Pick two different accounts');
+      const note=$('#trNote').value.trim().replace(/ · /g,' ');
+      put('tx',{id:uid(),type:'transfer',category:'Transfer',amount:amt,note:withAcct((note?note+' · ':'')+'to '+acctName(TR.to),TR.from),goalId:'',billId:'',date:$('#trDate').value||ymd()});
+      close(); return toast(`Moved ${money(amt)} · ${acctName(TR.from)} → ${acctName(TR.to)}`);
+    }
+    case 'deltr': { const c=del('tx',d.id); close(); return toast('Transfer deleted',()=>c&&put('tx',Object.assign(c,{deleted:false}))); }
     case 'editacct': return openAcctForm(d.id);
     case 'restoreacct': { const a=acctById(d.id), old=S.goals.find(g=>g.id===d.id); if(!a) return; const m=parseRec(old||{name:a.name}).meta; delete m.h;
       put('goals',Object.assign({},old||{},{id:a.id,name:encName(a.name,m),target:old?old.target:0})); close(); return toast(a.name+' is back'); }
