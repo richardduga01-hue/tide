@@ -75,6 +75,26 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .eye svg.i{width:18px;height:18px}
 .eye:active{background:var(--card2)}
 .edit-b{font-size:13px;color:var(--aqua);padding:6px 2px}
+.wallet{position:relative;margin:2px 0 18px;padding-bottom:2px}
+.wcard{position:relative;height:196px;border-radius:20px;padding:0 16px;color:#fff;overflow:hidden;cursor:pointer;border:1px solid rgba(255,255,255,.08);
+  box-shadow:0 -6px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.22);transition:margin-top .38s cubic-bezier(.2,.9,.25,1),transform .2s}
+.wcard+.wcard{margin-top:-138px}
+.wcard.open+.wcard{margin-top:12px}
+.wcard.open{transform:translateY(-4px)}
+.wcard:active{transform:scale(.985)}
+.wcard::before{content:"";position:absolute;width:240px;height:240px;border-radius:50%;right:-80px;top:-110px;background:rgba(255,255,255,.12)}
+.wcard::after{content:"";position:absolute;width:180px;height:180px;border-radius:50%;left:-60px;bottom:-120px;background:rgba(0,0,0,.12)}
+.wcredit::before{background:rgba(255,255,255,.06)}.wcredit::after{background:rgba(255,255,255,.03)}
+.wcard>*{position:relative;z-index:1}
+.w-top{height:58px;display:flex;align-items:center;gap:10px}
+.w-top .mono{height:30px;min-width:30px;padding:0 7px;border-radius:9px;font-size:11px}
+.w-name{flex:1;font-weight:650;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w-bal{font-weight:700;font-size:15px;letter-spacing:-.01em;white-space:nowrap}
+.w-bal small{font-size:11px;opacity:.75}
+.w-body{height:138px;display:flex;flex-direction:column;justify-content:space-between;padding:6px 0 16px}
+.w-body .ac-bal{font-size:30px}
+.w-foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;opacity:.85}
+.w-more{font-weight:650;background:rgba(255,255,255,.16);padding:5px 10px;border-radius:99px}
 .deck{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
 .deck::-webkit-scrollbar{display:none}
 .acard{flex:none;width:76%;max-width:330px;aspect-ratio:1.62;scroll-snap-align:start;border-radius:22px;padding:18px;position:relative;overflow:hidden;color:#fff;text-align:left;
@@ -507,12 +527,13 @@ function renderHome(){
   $('#v-home').innerHTML=`
   <div class="bal-h"><div><div class="lbl eye-row">Total balance <button class="eye" data-act="eye" aria-label="${S.hide?'Show':'Hide'} amounts">${S.hide?ICON.eyeOff:ICON.eye}</button><button class="eye" data-act="newacct" aria-label="Add card"><svg class="i" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="big num ${totalBal<0&&!S.hide?'r':''}">${totalBal<0&&!S.hide?'−':''}${splitMoney(totalBal)}</div></div>
     <button class="edit-b" data-act="balances">Update balances</button></div>
-  <div class="deck">${DEBIT.map(a=>{const v=acctBal(a.id);return `<button class="acard" data-acct="${a.id}" style="background:${acctGrad(a)}">
-    <div class="ac-top"><span class="mono">${esc(a.mono)}</span>${a.sub?`<span class="ac-lbl">${a.sub}</span>`:''}</div>
-    <div><div class="ac-name">${esc(a.name)}</div><div class="ac-bal num">${miniMoney(v)}</div></div></button>`}).join('')}
-    ${CREDITS.map(a=>{const ci=creditInfo(a.id),ow=acctBal(a.id);return `<button class="acard ccard" data-acct="${a.id}" style="background:${acctGrad(a)};border-color:${hexA(a.acc,.38)}">
-      <div class="cc-l"><span class="mono" style="background:${monoBg(a)}">${esc(a.mono)}</span><div><div class="ac-name">${esc(a.name)}</div><div class="cc-sub">${ci.due>0?'Due '+shortDate(ci.dueDate)+' · '+money(ci.due):'Next statement '+shortDate(ci.nextCut)}</div></div></div>
-      <div class="cc-r"><div class="ac-lbl">Outstanding balance</div><div class="ac-bal num" style="color:${a.acc}">${miniMoney(ow)}</div></div></button>`}).join('')}</div>
+  <div class="wallet">${ACCTS.map((a,i)=>{const v=acctBal(a.id),ci=a.credit?creditInfo(a.id):null;
+    return `<div class="wcard ${a.credit?'wcredit':''} ${S.wOpen===a.id?'open':''}" data-wc="${a.id}" style="background:${acctGrad(a)};z-index:${i+1};${a.credit?'border-color:'+hexA(a.acc,.38):''}">
+      <div class="w-top"><span class="mono" ${a.credit?`style="background:${monoBg(a)}"`:''}>${esc(a.mono)}</span><span class="w-name">${esc(a.name)}</span><span class="w-bal num" ${a.credit?`style="color:${a.acc}"`:''}>${miniMoney(a.credit?v:v)}</span></div>
+      <div class="w-body">
+        <div><div class="ac-lbl">${a.credit?'Outstanding balance':(a.sub||'Available')}</div><div class="ac-bal num" ${a.credit?`style="color:${a.acc}"`:''}>${splitMoney(v)}</div></div>
+        <div class="w-foot"><span>${a.credit?(ci.due>0?'Due '+shortDate(ci.dueDate)+' · '+money(ci.due):'Next statement '+shortDate(ci.nextCut)):(a.custom?'Bank / e-wallet':'')}</span><span class="w-more">Details ›</span></div>
+      </div></div>`}).join('')}</div>
   <div class="hero" style="padding:14px">
     <div class="lbl" style="margin:0 2px 10px">This month · ${now.toLocaleDateString('en-US',{month:'long'})}</div>
     <div class="trio">
@@ -842,7 +863,7 @@ function openSettings(){
       <div class="kv"><span>Waiting to sync</span><span>${S.queue.length}</span></div>
       <div class="kv"><span>Last synced</span><span>${last}</span></div>
       <div class="kv"><span>Daily summary</span><span>9:00 PM by email</span></div>
-      <div class="kv"><span>App version</span><span>1.9 · Nov 28</span></div>
+      <div class="kv"><span>App version</span><span>2.0 · Nov 28</span></div>
     </div>
     <button class="sub" data-act="newacct">+ Add card</button>
     <button class="sub" data-act="email">Send today's summary now</button>
@@ -861,7 +882,7 @@ function toast(msg,undo){
 
 /* ================= Events ================= */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-act],[data-tab],[data-tx],[data-key],[data-type],[data-cat],[data-goalpick],[data-filter],[data-goal],[data-editgoal],[data-pay],[data-bill],[data-bfreq],[data-theme-pick],[data-acct],[data-acctpick],[data-paywith],[data-bmode],[data-bent],[data-aft],[data-afp]');
+  const el=e.target.closest('[data-act],[data-tab],[data-tx],[data-key],[data-type],[data-cat],[data-goalpick],[data-filter],[data-goal],[data-editgoal],[data-pay],[data-bill],[data-bfreq],[data-theme-pick],[data-acct],[data-acctpick],[data-paywith],[data-bmode],[data-bent],[data-aft],[data-afp],[data-wc]');
   if(!el) return;
   const d=el.dataset;
   if(d.editgoal){e.stopPropagation();return openGoal(d.editgoal)}
@@ -883,6 +904,11 @@ document.addEventListener('click',e=>{
   if(d.acct) return openAcct(d.acct);
   if(d.bfreq){BF=d.bfreq;return drawBF()}
   if(d.bmode){BM=d.bmode;return drawBF()}
+  if(d.wc){
+    const el=e.target.closest('.wcard'); if(el.classList.contains('open')) return openAcct(d.wc);
+    S.wOpen=d.wc; document.querySelectorAll('.wcard').forEach(c=>c.classList.toggle('open',c===el));
+    if(navigator.vibrate) navigator.vibrate(6); return;
+  }
   if(d.aft){AF.t=d.aft;return drawAF()}
   if(d.afp){AF.p=d.afp;return drawAF()}
   if(d.bent){BE=d.bent;return drawBF()}
