@@ -769,7 +769,9 @@ $('#lkGo').onclick=async()=>{
 $('#lkSkip').onclick=()=>{S.skipped=true;persist();$('#lock').classList.remove('on');render()};
 
 /* ================= Boot ================= */
-if(!IS_GAS&&'serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!IS_GAS&&'serviceWorker' in navigator&&location.protocol==='https:') { navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+  let reloaded=false; const hadCtrl=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(hadCtrl&&!reloaded){ reloaded=true; location.reload(); } }); }
 render();
 if(BOOT.bad) showLock('Wrong access key. Try again.');
 else if(!configured()&&!S.skipped) showLock(); else sync();
