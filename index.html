@@ -68,6 +68,28 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .a{color:var(--aqua)} .b{color:var(--blue)} .r{color:var(--red)} .m{color:var(--mute)}
 
 .sec{margin-top:26px}
+.bal-h{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
+.bal-h .big{margin:4px 0 0}
+.edit-b{font-size:13px;color:var(--aqua);padding:6px 2px}
+.deck{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 18px;margin:0 -18px;padding:4px 18px 14px;scrollbar-width:none}
+.deck::-webkit-scrollbar{display:none}
+.acard{flex:none;width:76%;max-width:330px;aspect-ratio:1.62;scroll-snap-align:start;border-radius:22px;padding:18px;position:relative;overflow:hidden;color:#fff;text-align:left;
+  display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 14px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25)}
+.acard::before{content:"";position:absolute;width:220px;height:220px;border-radius:50%;right:-70px;top:-90px;background:rgba(255,255,255,.12)}
+.acard::after{content:"";position:absolute;width:160px;height:160px;border-radius:50%;right:30px;bottom:-110px;background:rgba(0,0,0,.12)}
+.acard>*{position:relative;z-index:1}
+.ac-top{display:flex;justify-content:space-between;align-items:center}
+.ac-name{font-size:15px;font-weight:650;letter-spacing:.01em}
+.mono{height:34px;min-width:34px;padding:0 9px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:12.5px;letter-spacing:.04em;background:rgba(255,255,255,.22);backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.25)}
+.ac-lbl{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;opacity:.8}
+.ac-bal{font-size:28px;font-weight:700;letter-spacing:-.03em;margin-top:2px}
+.ac-bal small{font-size:15px;opacity:.75}
+.chip-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:0}
+.acct-row{display:flex;align-items:center;gap:12px;padding:12px 14px;width:100%;text-align:left}
+.acct-row+.acct-row{border-top:1px solid var(--line)}
+.acct-row .av{color:#fff;border:0;font-size:11px}
+.acct-row .low{color:var(--red);font-size:12px}
+.flabel{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:14px 2px 8px}
 .sec-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
 .sec-h h3{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);font-weight:600}
 .sec-h button{font-size:13px;color:var(--aqua)}
@@ -256,10 +278,29 @@ function dayLabel(s){
 }
 function monthName(k){const [y,m]=k.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'})}
 const sum=(a,type)=>a.filter(t=>t.type===type).reduce((s,t)=>s+(+t.amount||0),0);
+const ACCTS=[
+  {id:'acct_cash',name:'Cash',mono:'₱',c:['#22a06b','#0b5a3b'],sub:'On hand'},
+  {id:'acct_unionbank',name:'UnionBank',mono:'UB',c:['#ff9a2e','#d9480f']},
+  {id:'acct_maribank',name:'Maribank',mono:'MB',c:['#ff6b4a','#b8321c']},
+  {id:'acct_gotyme',name:'GoTyme',mono:'GT',c:['#26d7c7','#0a5f7a']},
+  {id:'acct_cimb',name:'CIMB',mono:'CIMB',c:['#ef2b35','#7d0b12']},
+  {id:'acct_gcash',name:'GCash',mono:'G',c:['#3a95ff','#0b47b8']}
+];
+const isAcct=g=>String(g.id).startsWith('acct_');
+const GOALS=()=>S.goals.filter(g=>!isAcct(g));
+const ACCT_RE=new RegExp('(?:^| · )via ('+ACCTS.map(a=>a.name).join('|')+')$','i');
+const acctOf=t=>{const m=String(t.note||'').match(ACCT_RE);if(!m)return '';const a=ACCTS.find(x=>x.name.toLowerCase()===m[1].toLowerCase());return a?a.id:''};
+const cleanNote=t=>String(t.note||'').replace(ACCT_RE,'');
+const withAcct=(note,id)=>{const a=ACCTS.find(x=>x.id===id);note=String(note||'').replace(ACCT_RE,'');return a?(note?note+' · ':'')+'via '+a.name:note};
+const acctName=id=>(ACCTS.find(a=>a.id===id)||{}).name||'';
+const acctTxSum=id=>S.tx.filter(t=>acctOf(t)===id).reduce((s,t)=>s+(t.type==='income'?1:-1)*(+t.amount||0),0);
+const acctBase=id=>+((S.goals.find(g=>g.id===id)||{}).target)||0;
+const acctBal=id=>Math.round((acctBase(id)+acctTxSum(id))*100)/100;
+const acctGrad=a=>`linear-gradient(145deg,${a.c[0]},${a.c[1]})`;
 const goalName=id=>(S.goals.find(g=>g.id===id)||{}).name||'Savings';
 const goalSaved=id=>S.tx.filter(t=>t.type==='saving'&&t.goalId===id).reduce((s,t)=>s+(+t.amount||0),0);
-const txTitle=t=>t.type==='saving'?goalName(t.goalId):(t.billId?(t.note||'Bill'):t.category||'Others');
-const txSub=t=>{const p=[];if(t.type==='saving')p.push('Saving');else p.push(t.billId?'Bill payment':t.category);if(t.note&&!t.billId)p.push(t.note);return p.join(' · ')};
+const txTitle=t=>t.type==='saving'?goalName(t.goalId):(t.billId?(cleanNote(t)||'Bill'):t.category||'Others');
+const txSub=t=>{const p=[];if(t.type==='saving')p.push('Saving');else p.push(t.billId?'Bill payment':t.category);const n=cleanNote(t);if(n&&!t.billId)p.push(n);const a=acctOf(t);if(a)p.push(acctName(a));return p.join(' · ')};
 const avCls=t=>t.type==='income'?'in':t.type==='saving'?'sv':'';
 const initial=s=>(s||'?').trim().charAt(0).toUpperCase();
 
@@ -365,11 +406,16 @@ function renderHome(){
 
   const bills=S.bills.map(b=>({b,...billInfo(b)})).filter(x=>!x.paid).sort((a,b)=>a.days-b.days).slice(0,3);
   const recent=sortTx(S.tx).slice(0,6);
+  const totalBal=ACCTS.reduce((s,a)=>s+acctBal(a.id),0);
 
   $('#v-home').innerHTML=`
-  <div class="hero">
-    <div class="lbl">Left to spend · ${now.toLocaleDateString('en-US',{month:'long'})}</div>
-    <div class="big num ${bal<0?'r':''}">${bal<0?'−':''}${splitMoney(bal)}</div>
+  <div class="bal-h"><div><div class="lbl">Total balance</div><div class="big num ${totalBal<0?'r':''}">${totalBal<0?'−':''}${splitMoney(totalBal)}</div></div>
+    <button class="edit-b" data-act="balances">Update balances</button></div>
+  <div class="deck">${ACCTS.map(a=>{const v=acctBal(a.id),s=money(v),i=s.lastIndexOf('.');return `<button class="acard" data-acct="${a.id}" style="background:${acctGrad(a)}">
+    <div class="ac-top"><span class="ac-name">${a.name}</span><span class="mono">${a.mono}</span></div>
+    <div><div class="ac-lbl">${a.sub||'Available'}</div><div class="ac-bal num">${v<0?'−':''}${s.slice(0,i)}<small>${s.slice(i)}</small></div></div></button>`}).join('')}</div>
+  <div class="hero" style="padding:14px">
+    <div class="lbl" style="margin:0 2px 10px">This month · ${now.toLocaleDateString('en-US',{month:'long'})}</div>
     <div class="trio">
       <div><div class="lbl">Income</div><b class="num a">${short(mi)}</b></div>
       <div><div class="lbl">Spent</div><b class="num">${short(mo)}</b></div>
@@ -414,12 +460,12 @@ function renderActivity(){
 }
 
 function renderSavings(){
-  const total=S.goals.reduce((s,g)=>s+goalSaved(g.id),0), target=S.goals.reduce((s,g)=>s+(+g.target||0),0);
+  const GL=GOALS(); const total=GL.reduce((s,g)=>s+goalSaved(g.id),0), target=GL.reduce((s,g)=>s+(+g.target||0),0);
   $('#v-savings').innerHTML=`
   <div class="hero"><div class="lbl">Total saved</div><div class="big num b" style="margin-bottom:6px">${splitMoney(total)}</div>
-    <div class="note" style="margin:0">${S.goals.length?`${Math.round(target?total/target*100:0)}% of ${money(target,false)} across ${S.goals.length} goal${S.goals.length>1?'s':''}`:'Create a goal and start stacking.'}</div></div>
+    <div class="note" style="margin:0">${GL.length?`${Math.round(target?total/target*100:0)}% of ${money(target,false)} across ${GL.length} goal${GL.length>1?'s':''}`:'Create a goal and start stacking.'}</div></div>
   <div class="sec"><div class="sec-h"><h3>Goals</h3></div>
-  ${S.goals.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(g=>{
+  ${GL.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(g=>{
     const s=goalSaved(g.id), p=g.target?Math.min(100,s/g.target*100):0;
     return `<div class="card goal" data-goal="${g.id}"><div class="goal-top"><div class="av sv">${esc(initial(g.name))}</div>
       <div class="mid"><div class="t">${esc(g.name)}</div><div class="s num">${money(s)} of ${money(g.target,false)}</div></div>
@@ -471,14 +517,16 @@ function close(){wrap.classList.remove('open')}
 let F={}; // add-form state
 function openTx(opts={}){
   const t=opts.id?S.tx.find(x=>x.id===opts.id):null;
-  F=t?{id:t.id,type:t.type,cat:t.category,goalId:t.goalId,billId:t.billId,amt:String(+t.amount),note:t.note||'',date:t.date}
-     :{type:opts.type||'expense',cat:'',goalId:opts.goalId||'',amt:'',note:'',date:ymd()};
+  F=t?{id:t.id,type:t.type,cat:t.category,goalId:t.goalId,billId:t.billId,amt:String(+t.amount),note:cleanNote(t),date:t.date,acct:acctOf(t)}
+     :{type:opts.type||'expense',cat:'',goalId:opts.goalId||'',amt:'',note:'',date:ymd(),acct:opts.acct||S.lastAcct||'acct_cash'};
   if(!F.cat&&F.type!=='saving')F.cat=CATS[F.type][0];
-  if(F.type==='saving'&&!F.goalId&&S.goals[0])F.goalId=S.goals[0].id;
+  if(F.type==='saving'&&!F.goalId&&GOALS()[0])F.goalId=GOALS()[0].id;
   open(`<div class="sh-h"><h2>${t?'Edit':'New'} transaction</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
     ${F.billId?'':`<div class="seg" id="seg">${[['expense','Expense','exp'],['income','Income','inc'],['saving','Saving','sav']].map(([k,l,c])=>`<button class="${c} ${F.type===k?'on':''}" data-type="${k}">${l}</button>`).join('')}</div>`}
     <div class="amount num" id="amt"></div>
     <div class="chips" id="cats" style="margin-top:10px"></div>
+    <div class="flabel" id="acctLbl">Paid from</div>
+    <div class="chips" id="accts"></div>
     <div class="field"><label>Note</label><input id="fNote" placeholder="Optional" maxlength="80" value="${esc(F.note)}"></div>
     <div class="field"><label>Date</label><input id="fDate" type="date" value="${F.date}"></div>
     <div class="keys">${['1','2','3','4','5','6','7','8','9','.','0','del'].map(k=>`<button class="key" data-key="${k}">${k==='del'?ICON.back:k}</button>`).join('')}</div>
@@ -493,10 +541,12 @@ function drawTx(){
   a.innerHTML=`<span class="cur">${S.cur}</span>${(+i||0).toLocaleString('en-US')}${d!==undefined?'.'+d:''}`;
   const c=$('#cats');
   if(F.type==='saving'){
-    c.innerHTML=S.goals.length?S.goals.map(g=>`<button class="chip ${F.goalId===g.id?'on':''}" data-goalpick="${g.id}">${esc(g.name)}</button>`).join('')
+    const GL=GOALS(); c.innerHTML=GL.length?GL.map(g=>`<button class="chip ${F.goalId===g.id?'on':''}" data-goalpick="${g.id}">${esc(g.name)}</button>`).join('')
       :`<button class="chip" data-act="newgoal">+ Create a goal first</button>`;
   } else if(F.billId){ c.innerHTML=`<button class="chip on">Bills</button>`;
   } else c.innerHTML=CATS[F.type].map(k=>`<button class="chip ${F.cat===k?'on':''}" data-cat="${k}">${k}</button>`).join('');
+  $('#acctLbl').textContent=F.type==='income'?'Received in':F.type==='saving'?'Taken from':'Paid from';
+  $('#accts').innerHTML=ACCTS.map(a=>`<button class="chip ${F.acct===a.id?'on':''}" data-acctpick="${a.id}"><span class="chip-dot" style="background:${a.c[0]}"></span>${a.name}</button>`).join('');
   document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.type===F.type));
   $('#fSave').disabled=!(+F.amt>0)||(F.type==='saving'&&!F.goalId);
 }
@@ -510,11 +560,43 @@ function key(k){
 function saveTx(){
   const amount=Math.round(+F.amt*100)/100; if(!(amount>0)) return;
   const old=F.id?S.tx.find(x=>x.id===F.id):null;
-  const rec=Object.assign({},old||{},{id:F.id||uid(),type:F.type,amount,note:$('#fNote').value.trim(),date:$('#fDate').value||ymd(),
+  if(F.acct) S.lastAcct=F.acct;
+  const rec=Object.assign({},old||{},{id:F.id||uid(),type:F.type,amount,note:withAcct($('#fNote').value.trim(),F.acct),date:$('#fDate').value||ymd(),
     category:F.type==='saving'?'Savings':(F.billId?'Bills':F.cat),goalId:F.type==='saving'?F.goalId:'',billId:F.billId||''});
   put('tx',rec); close(); toast(old?'Saved':(F.type==='income'?'Income added':F.type==='saving'?'Added to '+goalName(rec.goalId):'Expense added'));
 }
 
+function openPay(billId){
+  const b=S.bills.find(x=>x.id===billId); if(!b) return;
+  open(`<div class="sh-h"><h2>Pay ${esc(b.name)}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    <div class="amount num" style="padding-top:0"><span class="cur">${S.cur}</span>${(+b.amount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+    <div class="flabel">Where should this be debited from?</div>
+    <div class="card">${ACCTS.map(a=>{const v=acctBal(a.id);return `<button class="acct-row" data-paywith="${a.id}" data-bill="${b.id}">
+      <div class="av" style="background:${acctGrad(a)}">${a.mono}</div>
+      <div class="mid"><div class="t">${a.name}${S.lastAcct===a.id?' <span class="tag">Last used</span>':''}</div>
+      <div class="s num">${money(v)} available${v<+b.amount?' · <span class="low">not enough</span>':''}</div></div>
+      ${ICON.chev(1)}</button>`}).join('')}</div>`);
+}
+function openAcct(id){
+  const a=ACCTS.find(x=>x.id===id); if(!a) return;
+  const list=sortTx(S.tx.filter(t=>acctOf(t)===id)).slice(0,8);
+  open(`<div class="sh-h"><h2>${a.name}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    <div class="acard" style="width:100%;max-width:none;background:${acctGrad(a)};box-shadow:none">
+      <div class="ac-top"><span class="ac-name">${a.name}</span><span class="mono">${a.mono}</span></div>
+      <div><div class="ac-lbl">${a.sub||'Available'}</div><div class="ac-bal num">${money(acctBal(id))}</div></div></div>
+    <div class="field"><label>Balance</label><input id="bal_${id}" inputmode="decimal" placeholder="${acctBal(id)}" value=""></div>
+    <button class="save" data-act="savebalances">Update balance</button>
+    <button class="sub" data-act="acctadd" data-id="${id}">+ Add transaction</button>
+    <div class="flabel">Recent</div>
+    <div class="card list">${list.length?list.map(t=>txRow(t,true)).join(''):'<div class="empty">No transactions yet.</div>'}</div>`);
+}
+function openBalances(){
+  open(`<div class="sh-h"><h2>Update balances</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    <div class="note" style="margin:0 2px 6px">Enter how much is in each account right now. Leave blank to keep it.</div>
+    ${ACCTS.map(a=>`<div class="field"><label style="display:flex;align-items:center;gap:8px;min-width:100px"><span class="chip-dot" style="background:${a.c[0]};margin:0"></span>${a.name}</label>
+      <input id="bal_${a.id}" inputmode="decimal" placeholder="${money(acctBal(a.id))}"></div>`).join('')}
+    <button class="save" data-act="savebalances">Save balances</button>`);
+}
 function openGoal(id){
   const g=id?S.goals.find(x=>x.id===id):null;
   open(`<div class="sh-h"><h2>${g?'Edit goal':'New savings goal'}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
@@ -574,21 +656,25 @@ function toast(msg,undo){
 
 /* ================= Events ================= */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-act],[data-tab],[data-tx],[data-key],[data-type],[data-cat],[data-goalpick],[data-filter],[data-goal],[data-editgoal],[data-pay],[data-bill],[data-bfreq],[data-theme-pick]');
+  const el=e.target.closest('[data-act],[data-tab],[data-tx],[data-key],[data-type],[data-cat],[data-goalpick],[data-filter],[data-goal],[data-editgoal],[data-pay],[data-bill],[data-bfreq],[data-theme-pick],[data-acct],[data-acctpick],[data-paywith]');
   if(!el) return;
   const d=el.dataset;
   if(d.editgoal){e.stopPropagation();return openGoal(d.editgoal)}
-  if(d.pay){
-    const b=S.bills.find(x=>x.id===d.pay); if(!b) return;
-    const rec={id:uid(),type:'expense',category:'Bills',amount:+b.amount,note:b.name,billId:b.id,goalId:'',date:ymd()};
-    put('tx',rec); return toast(b.name+' paid',()=>del('tx',rec.id));
+  if(d.pay){ e.stopPropagation(); return openPay(d.pay); }
+  if(d.paywith){
+    const b=S.bills.find(x=>x.id===d.bill); if(!b) return;
+    S.lastAcct=d.paywith;
+    const rec={id:uid(),type:'expense',category:'Bills',amount:+b.amount,note:withAcct(b.name,d.paywith),billId:b.id,goalId:'',date:ymd()};
+    put('tx',rec); close(); return toast(b.name+' paid · '+acctName(d.paywith),()=>del('tx',rec.id));
   }
+  if(d.acctpick){F.acct=d.acctpick;return drawTx()}
+  if(d.acct) return openAcct(d.acct);
   if(d.bfreq){BF=d.bfreq;return drawBF()}
   if(d.themePick){S.theme=d.themePick;persist();applyTheme();document.querySelectorAll('#tseg button').forEach(x=>x.classList.toggle('on',x.dataset.themePick===S.theme));return}
   if(d.tab) return go(d.tab);
   if(d.tx) return openTx({id:d.tx});
   if(d.key) return key(d.key);
-  if(d.type){F.type=d.type;if(d.type!=='saving')F.cat=CATS[d.type][0];else if(!F.goalId&&S.goals[0])F.goalId=S.goals[0].id;return drawTx()}
+  if(d.type){F.type=d.type;if(d.type!=='saving')F.cat=CATS[d.type][0];else if(!F.goalId&&GOALS()[0])F.goalId=GOALS()[0].id;return drawTx()}
   if(d.cat){F.cat=d.cat;return drawTx()}
   if(d.goalpick){F.goalId=d.goalpick;return drawTx()}
   if(d.filter){actFilter=d.filter;return render()}
@@ -596,6 +682,16 @@ document.addEventListener('click',e=>{
   if(d.bill) return openBill(d.bill);
   switch(d.act){
     case 'close': return close();
+    case 'balances': return openBalances();
+    case 'savebalances': {
+      let n=0;
+      ACCTS.forEach(a=>{const el=$('#bal_'+a.id); if(!el||el.value.trim()==='') return;
+        const v=Math.round(+String(el.value).replace(/[^\d.-]/g,'')*100)/100; if(isNaN(v)||v===acctBal(a.id)) return;
+        const old=S.goals.find(g=>g.id===a.id);
+        put('goals',Object.assign({},old||{},{id:a.id,name:a.name,target:Math.round((v-acctTxSum(a.id))*100)/100})); n++;});
+      close(); return toast(n?'Balances updated':'No changes');
+    }
+    case 'acctadd': return openTx({acct:d.id});
     case 'add': return openTx(d.goalAdd?{type:'saving',goalId:d.goalAdd}:{});
     case 'savetx': return saveTx();
     case 'deltx': { const c=del('tx',F.id); close(); return toast('Deleted',()=>c&&put('tx',Object.assign(c,{deleted:false}))); }
