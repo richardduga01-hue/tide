@@ -75,18 +75,16 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .eye svg.i{width:18px;height:18px}
 .eye:active{background:var(--card2)}
 .edit-b{font-size:13px;color:var(--aqua);padding:6px 2px}
-.wallet{position:relative;margin:2px 0 18px;padding-bottom:2px}
-.wcard{position:relative;height:58px;border-radius:20px 20px 0 0;padding:0 16px;color:#fff;overflow:hidden;cursor:pointer;border:1px solid rgba(255,255,255,.08);
-  box-shadow:0 -6px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.22);transition:height .38s cubic-bezier(.2,.9,.25,1),margin-top .38s cubic-bezier(.2,.9,.25,1),transform .2s}
-.wcard+.wcard{margin-top:-14px}
-.wcard.open{height:182px;border-radius:20px}
-.wcard:last-child{border-radius:20px;height:64px}
-.wcard:last-child.open{height:182px}
-.wcard{box-shadow:0 -10px 22px -6px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.06)}
-.wallet::after{content:"";display:block;height:2px}
-.wcard.open+.wcard{margin-top:10px;border-top-left-radius:20px;border-top-right-radius:20px}
-.wcard.open{transform:none}
-.wcard:active{transform:scale(.985)}
+.wallet{position:relative;margin:30px 0 22px;transition:height .5s cubic-bezier(.2,.9,.25,1),margin .5s cubic-bezier(.2,.9,.25,1)}
+.wallet.fan{margin-top:4px}
+.wcard{position:absolute;left:0;right:0;top:0;height:182px;border-radius:20px;padding:0 16px;color:#fff;overflow:hidden;cursor:pointer;border:1px solid rgba(255,255,255,.08);transform-origin:50% 0;will-change:transform;
+  box-shadow:0 -10px 22px -6px rgba(0,0,0,.55),0 10px 24px -8px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.06);
+  transition:transform .55s cubic-bezier(.2,.9,.25,1),height .45s cubic-bezier(.2,.9,.25,1),opacity .35s,filter .45s}
+.wcard:active{filter:brightness(1.06)}
+.wallet.stack .w-acts{display:none}
+.w-hint{display:none;font-weight:650;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.18);padding:6px 11px;border-radius:99px;white-space:nowrap}
+.wallet.stack .front .w-hint{display:inline-block}
+.wallet.stack .front .w-body{opacity:1}
 .wcard::before{content:"";position:absolute;width:200px;height:200px;border-radius:50%;right:-70px;top:-120px;background:rgba(255,255,255,.12)}
 .wcard::after{content:"";position:absolute;width:180px;height:180px;border-radius:50%;left:-60px;bottom:-120px;background:rgba(0,0,0,.12)}
 .wcredit::before{background:rgba(255,255,255,.06)}.wcredit::after{background:rgba(255,255,255,.03)}
@@ -111,6 +109,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .emv::before{content:"";position:absolute;inset:7px 0;border-top:1px solid rgba(0,0,0,.3);border-bottom:1px solid rgba(0,0,0,.3)}
 .emv::after{content:"";position:absolute;inset:0 11px;border-left:1px solid rgba(0,0,0,.3);border-right:1px solid rgba(0,0,0,.3)}
 .wcard:not(.open) .w-acts{pointer-events:none}
+.wallet.fan .wcard.open{animation:pop .45s cubic-bezier(.2,.9,.25,1)}
+@keyframes pop{0%{filter:brightness(1.18)}100%{filter:none}}
 .deck{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
 .deck::-webkit-scrollbar{display:none}
 .acard{flex:none;width:76%;max-width:330px;aspect-ratio:1.62;scroll-snap-align:start;border-radius:22px;padding:18px;position:relative;overflow:hidden;color:#fff;text-align:left;
@@ -544,17 +544,17 @@ function renderHome(){
   const totalBal=DEBIT.reduce((s,a)=>s+acctBal(a.id),0);
 
   $('#v-home').innerHTML=`
-  <div class="bal-h"><div><div class="lbl eye-row">Total balance <button class="eye" data-act="eye" aria-label="${S.hide?'Show':'Hide'} amounts">${S.hide?ICON.eyeOff:ICON.eye}</button><button class="eye" data-act="newacct" aria-label="Add card"><svg class="i" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="big num ${totalBal<0&&!S.hide?'r':''}">${totalBal<0&&!S.hide?'−':''}${splitMoney(totalBal)}</div></div>
+  <div class="bal-h"><div><div class="lbl eye-row">Total balance <button class="eye" data-act="eye" aria-label="${S.hide?'Show':'Hide'} amounts">${S.hide?ICON.eyeOff:ICON.eye}</button><button class="eye" data-act="wstack" aria-label="Stack or spread cards"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="2.5"/><path d="M6.5 6h11M9 3h6"/></svg></button><button class="eye" data-act="newacct" aria-label="Add card"><svg class="i" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="big num ${totalBal<0&&!S.hide?'r':''}">${totalBal<0&&!S.hide?'−':''}${splitMoney(totalBal)}</div></div>
     <button class="edit-b" data-act="balances">Update balances</button></div>
   <div class="wallet">${ACCTS.map((a,i)=>{const v=acctBal(a.id),ci=a.credit?creditInfo(a.id):null;
-    return `<div class="wcard ${a.credit?'wcredit':''} ${S.wOpen===a.id?'open':''}" data-wc="${a.id}" style="background:${acctGrad(a)};z-index:${i+1};${a.credit?'border-color:'+hexA(a.acc,.38):''}">
+    return `<div class="wcard ${a.credit?'wcredit':''}" data-wc="${a.id}" style="background:${acctGrad(a)};z-index:${ACCTS.length-i};${a.credit?'border-color:'+hexA(a.acc,.38):''}">
       <div class="w-top"><span class="mono" ${a.credit?`style="background:${monoBg(a)}"`:''}>${esc(a.mono)}</span><span class="w-name">${esc(a.name)}</span><span class="w-bal num" ${a.credit?`style="color:${a.acc}"`:''}>${miniMoney(a.credit?v:v)}</span></div>
       <div class="w-shine"></div>
       <div class="w-body">
         <div class="w-ico">${a.credit?'<span class="emv"></span>':''}<svg viewBox="0 0 24 24" class="nfc"><path d="M8.5 7.5a6.5 6.5 0 0 1 0 9M12 5a10 10 0 0 1 0 14M5 10a3 3 0 0 1 0 4"/></svg></div>
         <div><div class="ac-lbl">${a.credit?'Outstanding balance':(a.sub||'Available')}</div><div class="ac-bal num" ${a.credit?`style="color:${a.acc}"`:''}>${splitMoney(v)}</div></div>
         <div class="w-foot"><span class="w-info">${a.credit?(ci.due>0?'Due '+shortDate(ci.dueDate)+' · '+money(ci.due):'Next statement '+shortDate(ci.nextCut)):(a.sub||'')}</span>
-          <span class="w-acts">${a.credit
+          <span class="w-hint">${ACCTS.length} cards · tap to open</span><span class="w-acts">${a.credit
             ?`<button class="w-act" data-act="acctadd" data-id="${a.id}">＋ Purchase</button>${acctBal(a.id)>0.004?`<button class="w-act" data-pay="${a.id}">Pay</button>`:''}`
             :`<button class="w-act" data-act="acctadd" data-id="${a.id}">＋ Add</button><button class="w-act" data-act="transfer" data-id="${a.id}">⇄ Transfer</button>`}
             <button class="w-act w-more" data-act="acctdetail" data-id="${a.id}">Details</button></span></div>
@@ -647,6 +647,7 @@ function renderBills(){
 
 function render(){
   buildAccts();
+  setTimeout(()=>layoutWallet(false),0);
   const h=new Date().getHours();
   $('#hello').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(S.name?', '+S.name:'');
   ({home:renderHome,activity:renderActivity,savings:renderSavings,bills:renderBills})[tab]();
@@ -771,6 +772,34 @@ function openBalances(){
       <input id="bal_${a.id}" inputmode="decimal" placeholder="${money(acctBal(a.id))}"></div>`).join('')}
     <button class="save" data-act="savebalances">Save balances</button>
     <button class="sub" data-act="newacct">+ Add card</button>`);
+}
+let WFAN=false, WOPEN='';
+function layoutWallet(cascade){
+  const w=document.querySelector('.wallet'); if(!w) return;
+  const cards=[...w.querySelectorAll('.wcard')], n=cards.length, H=182, TIP=44, LAST=64; if(!n) return;
+  w.classList.toggle('stack',!WFAN); w.classList.toggle('fan',WFAN);
+  if(!WFAN){
+    let fi=cards.findIndex(c=>c.dataset.wc===S.wFront); if(fi<0) fi=0;
+    const order=[cards[fi]].concat(cards.filter((c,i)=>i!==fi));
+    order.forEach((c,k)=>{const kk=Math.min(k,3);
+      c.classList.remove('open'); c.classList.toggle('front',k===0);
+      c.style.zIndex=n-k; c.style.height=H+'px'; c.style.opacity=k>3?0:1;
+      c.style.filter=k?`brightness(${1-kk*0.14})`:'none';
+      c.style.transitionDelay=cascade?((n-k)*18)+'ms':'0ms';
+      c.style.transform=`translateY(${-kk*10}px) scale(${1-kk*0.05})`;});
+    w.style.height=H+'px';
+  } else {
+    let y=0; const pos=[];
+    cards.forEach((c,i)=>{const open=WOPEN===c.dataset.wc, last=i===n-1; pos.push({c,y,open,last}); if(!last) y+=open?H+10:TIP; else y+=open?H:LAST;});
+    const bottom=y;
+    pos.forEach(({c,y:yy,open,last},i)=>{
+      c.classList.remove('front'); c.classList.toggle('open',open);
+      c.style.zIndex=i+1; c.style.opacity=1; c.style.filter='none';
+      c.style.transitionDelay=cascade?(i*35)+'ms':'0ms';
+      c.style.height=(open?H:Math.min(H,bottom-yy))+'px';
+      c.style.transform=`translateY(${yy}px)`;});
+    w.style.height=bottom+'px';
+  }
 }
 let TR={};
 function openTransfer(from){
@@ -915,7 +944,7 @@ function openSettings(){
       <div class="kv"><span>Waiting to sync</span><span>${S.queue.length}</span></div>
       <div class="kv"><span>Last synced</span><span>${last}</span></div>
       <div class="kv"><span>Daily summary</span><span>9:00 PM by email</span></div>
-      <div class="kv"><span>App version</span><span>2.3 · Nov 28</span></div>
+      <div class="kv"><span>App version</span><span>2.4 · Nov 29</span></div>
     </div>
     <button class="sub" data-act="newacct">+ Add card</button>
     <button class="sub" data-act="email">Send today's summary now</button>
@@ -957,8 +986,8 @@ document.addEventListener('click',e=>{
   if(d.bfreq){BF=d.bfreq;return drawBF()}
   if(d.bmode){BM=d.bmode;return drawBF()}
   if(d.wc){
-    const el=e.target.closest('.wcard'), wasOpen=el.classList.contains('open');
-    S.wOpen=wasOpen?'':d.wc; document.querySelectorAll('.wcard').forEach(c=>c.classList.toggle('open',!wasOpen&&c===el));
+    if(!WFAN){ WFAN=true; WOPEN=''; layoutWallet(true); if(navigator.vibrate) navigator.vibrate(8); return; }
+    WOPEN=WOPEN===d.wc?'':d.wc; if(WOPEN) S.wFront=WOPEN; layoutWallet(false);
     if(navigator.vibrate) navigator.vibrate(6); return;
   }
   if(d.trf){TR.from=d.trf;if(TR.to===TR.from)TR.to='';return drawTR()}
@@ -982,6 +1011,7 @@ document.addEventListener('click',e=>{
     case 'eye': S.hide=!S.hide; persist(); render(); if(navigator.vibrate) navigator.vibrate(8); return;
     case 'balances': return openBalances();
     case 'newacct': return openAcctForm();
+    case 'wstack': WFAN=!WFAN; WOPEN=''; layoutWallet(true); if(navigator.vibrate) navigator.vibrate(8); return;
     case 'acctdetail': return openAcct(d.id);
     case 'transfer': return openTransfer(d.id);
     case 'savetransfer': {
