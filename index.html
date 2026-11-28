@@ -461,7 +461,7 @@ function renderHome(){
     <div><div class="ac-name">${a.name}</div><div class="ac-bal num">${miniMoney(v)}</div></div></button>`}).join('')}
     <button class="acard ccard" data-acct="${CREDIT_ID}" style="background:${acctGrad(ccA)}">
       <div class="cc-l"><span class="mono">${ccA.mono}</span><div><div class="ac-name">Maribank Credit</div><div class="cc-sub">${owed>0.004?'Due '+shortDate(ccB.due):'Nothing due'}</div></div></div>
-      <div class="cc-r"><div class="ac-lbl">Statement balance</div><div class="ac-bal num">${miniMoney(owed)}</div></div></button></div>
+      <div class="cc-r"><div class="ac-lbl">Outstanding balance</div><div class="ac-bal num">${miniMoney(owed)}</div></div></button></div>
   <div class="hero" style="padding:14px">
     <div class="lbl" style="margin:0 2px 10px">This month · ${now.toLocaleDateString('en-US',{month:'long'})}</div>
     <div class="trio">
@@ -620,7 +620,7 @@ function openPay(billId){
   const cc=billId===CREDIT_ID;
   const b=cc?{id:CREDIT_ID,name:'Maribank Credit',amount:Math.max(0,acctBal(CREDIT_ID))}:S.bills.find(x=>x.id===billId); if(!b) return;
   open(`<div class="sh-h"><h2>Pay ${esc(b.name)}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
-    ${cc?`<div class="note" style="margin:0 2px">Statement balance: <b>${money(b.amount)}</b> · due ${shortDate(creditBill().due)}. Pay in full or enter a partial amount.</div>
+    ${cc?`<div class="note" style="margin:0 2px">Outstanding balance: <b>${money(b.amount)}</b> · due ${shortDate(creditBill().due)}. Pay in full or enter a partial amount.</div>
     <div class="field"><label>Amount</label><input id="payAmt" inputmode="decimal" value="${(+b.amount).toFixed(2)}"></div>`
     :`<div class="amount num" style="padding-top:0"><span class="cur">${S.cur}</span>${(+b.amount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>`}
     <div class="flabel">Where should this be debited from?</div>
@@ -637,11 +637,11 @@ function openAcct(id){
     return open(`<div class="sh-h"><h2>${a.name}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
     <div class="acard" style="width:100%;max-width:none;background:${acctGrad(a)};box-shadow:none;border:1px solid rgba(255,140,90,.35)">
       <div class="ac-top"><span class="ac-name">${a.name}</span><span class="mono" style="background:linear-gradient(145deg,#ff7a52,#d9411f)">${a.mono}</span></div>
-      <div><div class="ac-lbl">Statement balance</div><div class="ac-bal num" style="color:#ffb39a">${money(ow)}</div><div class="cc-sub" style="font-size:12px">${ow>0.004?'Bill due '+shortDate(cb.due)+' (every '+ord(CREDIT_DUE)+')':'Nothing due'}</div></div></div>
+      <div><div class="ac-lbl">Outstanding balance</div><div class="ac-bal num" style="color:#ffb39a">${money(ow)}</div><div class="cc-sub" style="font-size:12px">${ow>0.004?'Bill due '+shortDate(cb.due)+' (every '+ord(CREDIT_DUE)+')':'Nothing due'}</div></div></div>
     ${ow>0.004?`<button class="save" data-pay="${id}">Pay bill</button>`:''}
     <button class="sub" data-act="acctadd" data-id="${id}">+ Add credit purchase</button>
-    <div class="field"><label>Balance</label><input id="bal_${id}" inputmode="decimal" placeholder="${S.hide?'Correct statement balance':ow}"></div>
-    <button class="sub" data-act="savebalances">Update statement balance</button>
+    <div class="field"><label>Balance</label><input id="bal_${id}" inputmode="decimal" placeholder="${S.hide?'Correct outstanding balance':ow}"></div>
+    <button class="sub" data-act="savebalances">Update outstanding balance</button>
     <div class="flabel">Recent</div>
     <div class="card list">${list.length?list.map(t=>txRow(t,true)).join(''):'<div class="empty">No credit purchases yet.</div>'}</div>`); }
   open(`<div class="sh-h"><h2>${a.name}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
