@@ -906,13 +906,13 @@ function allowHomeCard(){
   const g=alGme(), pend=g.filter(x=>!(x.c&&(alGet(x.c)||{}).s>=2));
   const notAp=g.filter(x=>!x.c&&x.s===0).length, forAp=g.filter(x=>!x.c&&x.s===1).length, toClaim=g.filter(x=>!x.c&&x.s===2).length, inCl=alClaims().filter(c=>c.s<2).length;
   const m=ym(new Date()), ta=alTa(m), tot=alRcpt(m).reduce((s,x)=>s+x.amt,0), cap=ta?ta.amt||10000:10000;
-  const taStep=!ta?'Not started':['Not applied','TA applied','Cash advance applied','Collecting receipts','Liquidation applied','Liquidated'][ta.s];
+  const taStep=!ta?'Tap to start this month':['Not applied','TA applied','Cash advance applied','Collecting receipts','Liquidation applied','Liquidated'][ta.s];
   return `<div class="sec-h" style="margin-top:4px"><h3>Allowances</h3><button data-act="allow">Open</button></div>
   <div class="altiles">
     <button class="altile" data-act="allow" data-id="g"><span class="glow" style="background:#ffa94d"></span>
       <div class="k"><span>GME</span><span>${g.length?pend.length+' open':''}</span></div>
       <div class="v num">${money(pend.reduce((s,x)=>s+x.amt,0),false)}</div>
-      <div class="s">${notAp?notAp+' to apply':forAp?forAp+' for approval':toClaim?toClaim+' ready to claim':inCl?inCl+' claim for approval':'All credited'}</div></button>
+      <div class="s">${notAp?notAp+' to apply':forAp?forAp+' for approval':toClaim?toClaim+' ready to claim':inCl?inCl+' claim for approval':g.length?'All credited':'Tap to add your first GME'}</div></button>
     <button class="altile" data-act="allow" data-id="t"><span class="glow" style="background:#6db3ff"></span>
       <div class="k"><span>TA · ${mLabel(m).slice(0,3)}</span><span>${Math.min(100,Math.round(tot/cap*100))}%</span></div>
       <div class="v num">${money(tot,false)}<span style="font-size:12px;color:var(--mute);font-weight:500"> / ${money(cap,false)}</span></div>
