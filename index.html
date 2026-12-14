@@ -79,6 +79,34 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .a{color:var(--aqua)} .b{color:var(--blue)} .r{color:var(--red)} .m{color:var(--mute)}
 
 .sec{margin-top:26px}
+.altiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.altile{padding:14px;text-align:left;border-radius:18px;background:var(--card);border:1px solid var(--line);position:relative;overflow:hidden}
+.altile .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);display:flex;justify-content:space-between}
+.altile .v{font-size:20px;font-weight:700;margin-top:6px;letter-spacing:-.02em}
+.altile .s{font-size:12px;color:var(--mute);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.altile .glow{position:absolute;width:120px;height:120px;border-radius:50%;right:-50px;top:-60px;opacity:.18}
+.pill{display:inline-block;font-size:11px;font-weight:650;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.p-wait{background:rgba(245,194,107,.14);color:var(--amber)} .p-ok{background:var(--aquaT);color:var(--aqua)}
+.p-todo{background:var(--card2);color:var(--mute)} .p-done{background:rgba(60,207,142,.14);color:#3ccf8e}
+.steps{position:relative;padding:4px 0}
+.step{display:flex;gap:12px;position:relative;padding:0 0 18px}
+.step:last-child{padding-bottom:0}
+.step::before{content:"";position:absolute;left:11px;top:24px;bottom:0;width:2px;background:var(--line2)}
+.step:last-child::before{display:none}
+.step.done::before{background:var(--aqua)}
+.sd{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line2);background:var(--bg);z-index:1}
+.step.done .sd{background:var(--aqua);border-color:var(--aqua);color:#031615}
+.step.cur .sd{border-color:var(--aqua);box-shadow:0 0 0 5px var(--aquaT)}
+.step.cur .sd::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--aqua)}
+.sd svg{width:13px;height:13px;stroke:currentColor;stroke-width:3;fill:none}
+.st{font-size:14.5px;font-weight:600}.step:not(.done):not(.cur) .st{color:var(--mute)}
+.ss{font-size:12px;color:var(--mute);margin-top:2px}
+.allock{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:rgba(255,122,122,.08);color:var(--red);font-size:13px;margin-bottom:12px}
+.selrow{display:flex;align-items:center;gap:12px;padding:12px 14px;width:100%;text-align:left}
+.selrow+.selrow{border-top:1px solid var(--line)}
+.cbox{width:22px;height:22px;border-radius:7px;border:2px solid var(--line2);display:grid;place-items:center;flex:none}
+.selrow.on .cbox{background:var(--aqua);border-color:var(--aqua);color:#031615}
+.cbox svg{width:13px;height:13px;stroke:currentColor;stroke-width:3;fill:none}
 .bal-h{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:4px 12px;margin-bottom:12px}
 .bal-h .big{margin:4px 0 0}
 .eye-row{display:flex;align-items:center;gap:6px}
@@ -288,6 +316,7 @@ input[type=date]{color-scheme:dark}
   <section class="view" id="v-activity"></section>
   <section class="view" id="v-savings"></section>
   <section class="view" id="v-bills"></section>
+  <section class="view" id="v-allow"></section>
 </div>
 
 <nav class="tabs">
@@ -320,7 +349,7 @@ const BOOT = window.TIDE_BOOT || {};
 const DEFAULT_API = 'https://script.google.com/macros/s/AKfycbxOeTWULNhvv9db6Y43j2Rbpc1rsqqFlO6wrdp2BZwOVtxk5gAyETJl0feI2CeKUpPK/exec';
 const CATS = {
   expense: ['Food','Transport','Bills','Shopping','Health','Fun','Family','Load & Net','Others'],
-  income:  ['Salary','Freelance','Business','Gift','Others']
+  income:  ['Salary','Freelance','Business','Gift','Reimbursement','Cash advance','Others']
 };
 const def = () => ({tx:[],goals:[],bills:[],queue:[],token:'',api:'',cur:'₱',skipped:false,lastSync:0,name:'Richard'});
 let S = (() => { try { return Object.assign(def(), JSON.parse(localStorage.getItem(LS) || '{}')); } catch(e) { return def(); } })();
@@ -372,7 +401,7 @@ const BUILTIN=[
   {id:'acct_maricredit',name:'Maribank Credit',mono:'MB',pal:'coral',credit:true,cut:16,due:7}
 ];
 const isAcct=g=>String(g.id).startsWith('acct_');
-const GOALS=()=>S.goals.filter(g=>!isAcct(g));
+const GOALS=()=>S.goals.filter(g=>!isAcct(g)&&!String(g.id).startsWith('alw_'));
 const autoMono=n=>{const w=String(n).trim().split(/\s+/).filter(Boolean);return (w.length>1?w.slice(0,3).map(x=>x[0]).join(''):String(n).slice(0,2)).toUpperCase()};
 const parseRec=g=>{const s=String(g.name||''),i=s.indexOf('|{');if(i<0)return{name:s,meta:{}};try{return{name:s.slice(0,i),meta:JSON.parse(s.slice(i+1))}}catch(e){return{name:s.slice(0,i),meta:{}}}};
 const encName=(n,m)=>Object.keys(m||{}).length?n+'|'+JSON.stringify(m):n;
@@ -448,6 +477,8 @@ const CI={
   business:['#2ee6d6','<path d="M4 19V9M10 19V5M16 19v-7M3 19h18"/>'],
   gift:['#2ee6d6','<path d="M4 10h16v4H4zM5 14h14v6H5zM12 10v10M12 10c-2-4-6-3-4 0M12 10c2-4 6-3 4 0"/>'],
   income:['#2ee6d6','<path d="M12 19V5M6 11l6-6 6 6"/>'],
+  reimbursement:['#2ee6d6','<path d="M4 7h16v10H4z"/><circle cx="12" cy="12" r="2.5"/><path d="M7 10v4M17 10v4"/>'],
+  cash:['#2ee6d6','<path d="M3 8h18v10H3zM3 12h18"/><path d="M7 5h10"/>'],
   saving:['#8fd3ff','<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>'],
   transfer:['#b9a8ff','<path d="M5 9h13l-3-3M19 15H6l3 3"/>'],
   card:['#ff7a5c','<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10h18M7 15h3"/>'],
@@ -599,6 +630,7 @@ function renderHome(){
             :`<button class="w-act" data-act="acctadd" data-id="${a.id}">＋ Add</button><button class="w-act" data-act="transfer" data-id="${a.id}">⇄ Transfer</button>`}
             <button class="w-act w-more" data-act="acctdetail" data-id="${a.id}">Details</button></span></div>
       </div></div>`}).join('')}</div>
+  ${allowHomeCard()}
   <div class="hero" style="padding:14px">
     <div class="lbl" style="margin:0 2px 10px">This month · ${now.toLocaleDateString('en-US',{month:'long'})}</div>
     <div class="trio">
@@ -701,7 +733,7 @@ function render(){
   const h=new Date().getHours();
   $('#hdate').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
   $('#hello').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(S.name?', '+S.name:'');
-  ({home:renderHome,activity:renderActivity,savings:renderSavings,bills:renderBills})[tab]();
+  ({home:renderHome,activity:renderActivity,savings:renderSavings,bills:renderBills,allow:renderAllow})[tab]();
   status();
 }
 function go(t){
@@ -852,6 +884,222 @@ function layoutWallet(cascade){
     w.style.height=bottom+'px';
   }
 }
+/* ================= Allowances (GME / TA) ================= */
+let AT='g', TAM=ym(new Date()), CSEL={}, ALAC='', ALEXP=true, ALCTX=null;
+const CHK='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const alAll=()=>S.goals.filter(g=>String(g.id).startsWith('alw_')).map(g=>{const r=parseRec(g);return Object.assign({},r.meta,{id:g.id,amt:+g.target||0,meta:r.meta,s:+r.meta.s||0})});
+const alGet=id=>alAll().find(x=>x.id===id);
+const alGme=()=>alAll().filter(x=>x.k==='g').sort((a,b)=>a.d<b.d?1:-1);
+const alClaims=()=>alAll().filter(x=>x.k==='c').sort((a,b)=>a.d<b.d?1:-1);
+const alTa=m=>alAll().find(x=>x.k==='t'&&x.m===m);
+const alRcpt=m=>alAll().filter(x=>x.k==='r'&&x.m===m).sort((a,b)=>a.d<b.d?1:-1);
+function alPut(id,label,meta,amt){const old=S.goals.find(g=>g.id===id);put('goals',Object.assign({},old||{},{id,name:encName(label,meta),target:r2(+amt||0)}));}
+const mLabel=m=>monthName(m).split(' ')[0];
+function gmeStatus(g){
+  if(g.c){const c=alGet(g.c); if(c&&c.s>=2) return ['Credited','p-done']; return ['Claim filed','p-wait'];}
+  return [['Not applied','p-todo'],['For approval','p-wait'],['Approved · to claim','p-ok']][g.s]||['—','p-todo'];
+}
+function taLocked(m){ // earlier month with TA not yet liquidated
+  return alAll().filter(x=>x.k==='t'&&x.m<m&&x.s<5).sort((a,b)=>a.m<b.m?-1:1)[0]||null;
+}
+function allowHomeCard(){
+  const g=alGme(), pend=g.filter(x=>!(x.c&&(alGet(x.c)||{}).s>=2));
+  const notAp=g.filter(x=>!x.c&&x.s===0).length, forAp=g.filter(x=>!x.c&&x.s===1).length, toClaim=g.filter(x=>!x.c&&x.s===2).length, inCl=alClaims().filter(c=>c.s<2).length;
+  const m=ym(new Date()), ta=alTa(m), tot=alRcpt(m).reduce((s,x)=>s+x.amt,0), cap=ta?ta.amt||10000:10000;
+  const taStep=!ta?'Not started':['Not applied','TA applied','Cash advance applied','Collecting receipts','Liquidation applied','Liquidated'][ta.s];
+  return `<div class="sec-h" style="margin-top:4px"><h3>Allowances</h3><button data-act="allow">Open</button></div>
+  <div class="altiles">
+    <button class="altile" data-act="allow" data-id="g"><span class="glow" style="background:#ffa94d"></span>
+      <div class="k"><span>GME</span><span>${g.length?pend.length+' open':''}</span></div>
+      <div class="v num">${money(pend.reduce((s,x)=>s+x.amt,0),false)}</div>
+      <div class="s">${notAp?notAp+' to apply':forAp?forAp+' for approval':toClaim?toClaim+' ready to claim':inCl?inCl+' claim for approval':'All credited'}</div></button>
+    <button class="altile" data-act="allow" data-id="t"><span class="glow" style="background:#6db3ff"></span>
+      <div class="k"><span>TA · ${mLabel(m).slice(0,3)}</span><span>${Math.min(100,Math.round(tot/cap*100))}%</span></div>
+      <div class="v num">${money(tot,false)}<span style="font-size:12px;color:var(--mute);font-weight:500"> / ${money(cap,false)}</span></div>
+      <div class="s">${taStep}</div></button>
+  </div>`;
+}
+function renderAllow(){
+  const head=`<div class="month" style="margin-bottom:14px"><button class="ibtn" data-tab="home">${ICON.chev(0)}</button><b>Allowances</b><span style="width:38px"></span></div>
+    <div class="seg"><button class="${AT==='g'?'on':''}" data-at="g">GME</button><button class="${AT==='t'?'on':''}" data-at="t">TA</button></div>`;
+  $('#v-allow').innerHTML=head+(AT==='g'?gmeView():taView());
+}
+function gmeView(){
+  const g=alGme(), cl=alClaims();
+  const forAp=g.filter(x=>!x.c&&x.s<2), ready=g.filter(x=>!x.c&&x.s===2);
+  const inClaim=cl.filter(c=>c.s<2), done=cl.filter(c=>c.s>=2);
+  const sumA=a=>a.reduce((s,x)=>s+x.amt,0);
+  const row=x=>{const [t,c]=gmeStatus(x);return `<button class="row" data-gme="${x.id}">${avHtml('food')}
+    <div class="mid"><div class="t">${dayLabel(x.d)}${x.n?' · '+esc(x.n):''}</div><div class="s">${x.rc||1} receipt${(x.rc||1)>1?'s':''}</div></div>
+    <div style="text-align:right"><div class="amt num">${money(x.amt)}</div><span class="pill ${c}">${t}</span></div></button>`};
+  const crow=c=>{const n=g.filter(x=>x.c===c.id).length;return `<button class="row" data-claim="${c.id}">${avHtml('reimbursement')}
+    <div class="mid"><div class="t">Claim · ${n} GME${n>1?'s':''}</div><div class="s">Filed ${dayLabel(c.d)}${c.cd?' · credited '+dayLabel(c.cd):''}</div></div>
+    <div style="text-align:right"><div class="amt num">${money(c.amt)}</div><span class="pill ${c.s>=2?'p-done':'p-wait'}">${c.s>=2?'Credited':'For approval'}</span></div></button>`};
+  return `<div class="hero" style="margin-top:14px"><div class="lbl">GME not yet credited</div>
+      <div class="big num" style="margin-bottom:12px">${splitMoney(sumA(forAp)+sumA(ready)+sumA(g.filter(x=>x.c&&inClaim.some(c=>c.id===x.c))))}</div>
+      <div class="trio"><div><div class="lbl">Approval</div><b class="num">${money(sumA(forAp),false)}</b></div>
+      <div><div class="lbl">To claim</div><b class="num a">${money(sumA(ready),false)}</b></div>
+      <div><div class="lbl">Claimed</div><b class="num b">${money(sumA(inClaim),false)}</b></div></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
+      <button class="sub" style="margin:0" data-act="newgme">＋ Add GME</button>
+      <button class="sub" style="margin:0;${ready.length?'color:var(--aqua)':''}" data-act="newclaim" ${ready.length?'':'disabled'}>Create claim${ready.length?' ('+ready.length+')':''}</button></div>
+    ${forAp.length||ready.length?`<div class="sec"><div class="sec-h"><h3>GME</h3></div><div class="card list">${forAp.concat(ready).map(row).join('')}</div></div>`:''}
+    ${inClaim.length?`<div class="sec"><div class="sec-h"><h3>Claims for approval</h3></div><div class="card list">${inClaim.map(crow).join('')}</div></div>`:''}
+    ${done.length?`<div class="sec"><div class="sec-h"><h3>Credited</h3></div><div class="card list">${done.slice(0,8).map(crow).join('')}</div></div>`:''}
+    ${!g.length?'<div class="card empty" style="margin-top:14px">No GME yet. Tap <b class="a">＋ Add GME</b> for the meals you’ll reimburse.</div>':''}`;
+}
+function stepper(steps){return `<div class="steps">${steps.map(s=>`<div class="step ${s.done?'done':s.cur?'cur':''}"><span class="sd">${s.done?CHK:''}</span>
+  <div><div class="st">${s.t}</div>${s.sub?`<div class="ss">${s.sub}</div>`:''}</div></div>`).join('')}</div>`}
+function openGme(id){
+  const x=id?alGet(id):null;
+  if(x){
+    const [t,c]=gmeStatus(x), cl=x.c?alGet(x.c):null, dt=x.dt||{};
+    const steps=[{t:'Recorded',sub:dayLabel(x.d),done:true},{t:'Applied on DingTalk',sub:dt[1]?dayLabel(dt[1]):'',done:x.s>=1,cur:x.s===0},
+      {t:'Approved',sub:dt[2]?dayLabel(dt[2]):'',done:x.s>=2,cur:x.s===1},{t:'Included in a claim',sub:cl?'Filed '+dayLabel(cl.d):'',done:!!cl,cur:x.s===2&&!cl},
+      {t:'Credited',sub:cl&&cl.cd?dayLabel(cl.cd):'',done:!!(cl&&cl.s>=2),cur:!!(cl&&cl.s<2)}];
+    const act=x.c?'':x.s===0?`<button class="save" data-act="gmestep" data-id="${x.id}">Mark as applied on DingTalk</button>`
+      :x.s===1?`<button class="save" data-act="gmestep" data-id="${x.id}">Mark as approved</button>`
+      :`<button class="save" data-act="newclaim" data-id="${x.id}">Create claim</button>`;
+    return open(`<div class="sh-h"><h2>GME · ${dayLabel(x.d)}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+      <div class="amount num" style="padding-top:0"><span class="cur">${S.cur}</span>${(+x.amt).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+      <div style="text-align:center;margin-bottom:14px"><span class="pill ${c}">${t}</span> <span class="note">${x.rc||1} receipt${(x.rc||1)>1?'s':''}${x.n?' · '+esc(x.n):''}</span></div>
+      <div class="card" style="padding:16px">${stepper(steps)}</div>
+      ${act}${x.c?(cl&&cl.s<2?`<button class="sub" data-claim="${cl.id}">Open claim</button>`:''):`<button class="danger" data-act="delgme" data-id="${x.id}">Delete GME</button>`}`);
+  }
+  ALAC=S.lastAcct&&!isCredit(S.lastAcct)?S.lastAcct:'acct_cash'; ALEXP=true; ALCTX='gme';
+  open(`<div class="sh-h"><h2>New GME</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    <div class="note" style="margin:0 2px 8px">One GME per day. Put the total of all that day’s receipts.</div>
+    <div class="field"><label>Date</label><input id="gDate" type="date" value="${ymd()}"></div>
+    <div class="field"><label>Total</label><input id="gAmt" inputmode="decimal" placeholder="0.00"></div>
+    <div class="field"><label>Receipts</label><input id="gRc" inputmode="numeric" placeholder="How many (e.g. 2)"></div>
+    <div class="field"><label>Note</label><input id="gNote" maxlength="30" placeholder="e.g. Team lunch, Client dinner"></div>
+    <div id="alAcct"></div>
+    <button class="save" data-act="savegme">Add GME</button>`);
+  drawAlAcct();
+}
+function drawAlAcct(){
+  const el=$('#alAcct'); if(!el) return;
+  if(ALCTX==='credit'){ el.innerHTML=`<div class="chips">${DEBIT.map(a=>`<button class="chip ${ALAC===a.id?'on':''}" data-alac="${a.id}"><span class="chip-dot" style="background:${a.c[0]}"></span>${esc(a.name)}</button>`).join('')}</div>`; return; }
+  el.innerHTML=`<button class="selrow ${ALEXP?'on':''}" data-alexp="1" style="padding:14px 2px"><span class="cbox">${ALEXP?CHK:''}</span><span style="font-size:14px">Also add to my expenses</span></button>
+    ${ALEXP?`<div class="flabel" style="margin-top:2px">Paid from</div><div class="chips">${ACCTS.map(a=>`<button class="chip ${ALAC===a.id?'on':''}" data-alac="${a.id}"><span class="chip-dot" style="background:${a.c[0]}"></span>${esc(a.name)}</button>`).join('')}</div>`:''}`;
+}
+function saveGme(){
+  const amt=r2(+String($('#gAmt').value).replace(/[^\d.]/g,'')); if(!(amt>0)) return $('#gAmt').focus();
+  const d=$('#gDate').value||ymd(), dup=alGme().find(x=>x.d===d&&!x.c);
+  if(dup) return toast('You already have a GME on '+dayLabel(d)+' — edit that one');
+  const id='alw_g'+uid(), n=$('#gNote').value.trim().replace(/[|]/g,''), rc=Math.max(1,parseInt($('#gRc').value)||1);
+  let txId='';
+  if(ALEXP){ txId=uid(); put('tx',{id:txId,type:'expense',category:'Food',amount:amt,note:withAcct('GME'+(n?' · '+n:''),ALAC),goalId:'',billId:'',date:d}); S.lastAcct=ALAC; }
+  alPut(id,'GME',{k:'g',d,rc,n,s:0,tx:txId},amt); close(); toast('GME added');
+}
+function openClaimNew(){
+  open(`<div class="sh-h"><h2>Create claim</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    <div class="note" style="margin:0 2px 10px">Pick the approved GMEs to include in one claim.</div>
+    <div class="card" id="csel"></div>
+    <div class="card" style="padding:4px 14px;margin-top:10px"><div class="kv" style="border:0;font-weight:650"><span style="color:var(--text)">Claim total</span><span class="num" id="ctot"></span></div></div>
+    <button class="save" data-act="fileclaim">File claim on DingTalk</button>`);
+  drawClaimSel();
+}
+function drawClaimSel(){
+  const ready=alGme().filter(x=>!x.c&&x.s===2);
+  $('#csel').innerHTML=ready.map(x=>`<button class="selrow ${CSEL[x.id]?'on':''}" data-csel="${x.id}"><span class="cbox">${CSEL[x.id]?CHK:''}</span>
+    <div class="mid"><div class="t">${dayLabel(x.d)}${x.n?' · '+esc(x.n):''}</div><div class="s">${x.rc||1} receipt${(x.rc||1)>1?'s':''}</div></div><div class="amt num">${money(x.amt)}</div></button>`).join('')||'<div class="empty">No approved GME yet.</div>';
+  $('#ctot').textContent=money(ready.filter(x=>CSEL[x.id]).reduce((s,x)=>s+x.amt,0));
+}
+function fileClaim(){
+  const pick=alGme().filter(x=>!x.c&&x.s===2&&CSEL[x.id]); if(!pick.length) return toast('Select at least one GME');
+  const id='alw_c'+uid(); alPut(id,'Claim',{k:'c',d:ymd(),s:1},pick.reduce((s,x)=>s+x.amt,0));
+  pick.forEach(x=>alPut(x.id,'GME',Object.assign({},x.meta,{c:id}),x.amt));
+  close(); toast('Claim filed · '+pick.length+' GME');
+}
+function openClaim(id){
+  const c=alGet(id); if(!c) return; const items=alGme().filter(x=>x.c===id);
+  open(`<div class="sh-h"><h2>Claim</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    <div class="amount num" style="padding-top:0"><span class="cur">${S.cur}</span>${(+c.amt).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+    <div class="card" style="padding:16px">${stepper([{t:'Claim filed on DingTalk',sub:dayLabel(c.d),done:true},{t:'Credited',sub:c.cd?dayLabel(c.cd)+' · '+esc(acctName(c.ac)):'',done:c.s>=2,cur:c.s<2}])}</div>
+    <div class="flabel">Included GME</div>
+    <div class="card list">${items.map(x=>`<div class="row">${avHtml('food')}<div class="mid"><div class="t">${dayLabel(x.d)}${x.n?' · '+esc(x.n):''}</div><div class="s">${x.rc||1} receipt${(x.rc||1)>1?'s':''}</div></div><div class="amt num">${money(x.amt)}</div></div>`).join('')}</div>
+    ${c.s<2?`<button class="save" data-act="claimcredit" data-id="${id}">Mark as credited</button><button class="danger" data-act="delclaim" data-id="${id}">Cancel claim</button>`:''}`);
+}
+function openAlCredit(kind,ref){
+  ALCTX='credit'; ALAC=S.lastAcct&&!isCredit(S.lastAcct)?S.lastAcct:'acct_unionbank';
+  const c=kind==='claim'?alGet(ref):null, ta=kind==='ta'?alTa(ref):null;
+  window._alc={kind,ref};
+  open(`<div class="sh-h"><h2>${kind==='claim'?'Claim credited':'Cash advance credited'}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    <div class="field"><label>Amount</label><input id="crAmt" inputmode="decimal" value="${(kind==='claim'?c.amt:(ta&&ta.amt)||10000).toFixed(2)}"></div>
+    <div class="field"><label>Date</label><input id="crDate" type="date" value="${ymd()}"></div>
+    <div class="flabel">Received in</div><div id="alAcct"></div>
+    <div class="note" style="margin:10px 2px 0">This adds the money to that account as ${kind==='claim'?'a reimbursement':'a cash advance'}.</div>
+    <button class="save" data-act="alcredit">Confirm</button>`);
+  drawAlAcct();
+}
+function alCredit(){
+  const {kind,ref}=window._alc||{}; const amt=r2(+String($('#crAmt').value).replace(/[^\d.]/g,'')); if(!(amt>0)) return $('#crAmt').focus();
+  const d=$('#crDate').value||ymd(), txId=uid();
+  if(kind==='claim'){ const c=alGet(ref); if(!c) return;
+    put('tx',{id:txId,type:'income',category:'Reimbursement',amount:amt,note:withAcct('GME claim',ALAC),goalId:'',billId:'',date:d});
+    alPut(ref,'Claim',Object.assign({},c.meta,{s:2,cd:d,ac:ALAC,tx:txId}),c.amt); close(); return toast('Claim credited · '+acctName(ALAC)); }
+  const ta=alTa(ref); if(!ta) return; const dt=Object.assign({},ta.dt||{}); dt[3]=d;
+  put('tx',{id:txId,type:'income',category:'Cash advance',amount:amt,note:withAcct('TA cash advance · '+mLabel(ref),ALAC),goalId:'',billId:'',date:d});
+  alPut(ta.id,'TA',Object.assign({},ta.meta,{s:3,ac:ALAC,tx:txId,dt}),amt); close(); toast('Cash advance credited · '+acctName(ALAC));
+}
+function taView(){
+  const m=TAM, ta=alTa(m), rc=alRcpt(m), tot=rc.reduce((s,x)=>s+x.amt,0), cap=ta&&ta.amt||10000, s=ta?ta.s:0, dt=(ta&&ta.dt)||{};
+  const lock=taLocked(m), full=tot>=cap-0.004;
+  const steps=[{t:'Apply TA on DingTalk',sub:dt[1]?dayLabel(dt[1]):'',done:s>=1,cur:s===0},
+    {t:'Apply cash advance',sub:dt[2]?dayLabel(dt[2]):'',done:s>=2,cur:s===1},
+    {t:'Cash advance credited',sub:dt[3]?dayLabel(dt[3])+(ta&&ta.ac?' · '+esc(acctName(ta.ac)):''):'',done:s>=3,cur:s===2},
+    {t:'Compile receipts',sub:`${money(tot)} of ${money(cap)}`,done:s>=3&&full,cur:s===3&&!full},
+    {t:'Apply liquidation',sub:dt[4]?dayLabel(dt[4]):'',done:s>=4,cur:s===3&&full},
+    {t:'Liquidated',sub:dt[5]?dayLabel(dt[5]):'',done:s>=5,cur:s===4}];
+  const btn=lock?'':s===0?`<button class="save" data-act="tastep" data-id="1">Mark TA as applied</button>`
+    :s===1?`<button class="save" data-act="tastep" data-id="2">Mark cash advance as applied</button>`
+    :s===2?`<button class="save" data-act="tacredit">Cash advance credited</button>`
+    :s===3?(full?`<button class="save" data-act="tastep" data-id="4">Mark liquidation as applied</button>`:`<button class="save" data-act="newtarc">＋ Add receipt</button>`)
+    :s===4?`<button class="save" data-act="tastep" data-id="5">Mark as liquidated</button>`:'';
+  return `<div class="month" style="margin-top:14px"><button class="ibtn" data-tam="prev">${ICON.chev(0)}</button><b>${monthName(m)}</b><button class="ibtn" data-tam="next">${ICON.chev(1)}</button></div>
+    ${lock?`<div class="allock">🔒 Liquidate your ${monthName(lock.m)} TA first before applying for this month.</div>`:''}
+    <div class="hero"><div class="lbl">Receipts for liquidation</div>
+      <div class="big num" style="margin-bottom:12px">${splitMoney(tot)}<span style="font-size:16px;color:var(--mute);font-weight:600"> / ${money(cap,false)}</span></div>
+      <div class="prog" style="margin-top:0;height:8px"><i style="width:${Math.min(100,tot/cap*100)}%"></i></div>
+      <div class="goal-foot"><span>${s>=5?'Liquidated ✓':full?'Complete — ready to liquidate':money(Math.max(0,cap-tot),false)+' more needed'}</span><span>${rc.length} receipt${rc.length===1?'':'s'}</span></div></div>
+    <div class="card" style="padding:16px;margin-top:14px">${stepper(steps)}</div>
+    ${btn}
+    ${s>=3&&s<5&&full?`<button class="sub" data-act="newtarc">＋ Add receipt</button>`:''}
+    ${s<3&&!lock?`<button class="sub" data-act="newtarc">＋ Add receipt early</button>`:''}
+    ${rc.length?`<div class="sec"><div class="sec-h"><h3>Receipts</h3></div><div class="card list">${rc.map(x=>`<button class="row" data-tarc="${x.id}">${avHtml('transport')}
+      <div class="mid"><div class="t">${x.n?esc(x.n):'Receipt'}</div><div class="s">${dayLabel(x.d)}</div></div><div class="amt num">${money(x.amt)}</div></button>`).join('')}</div></div>`:''}`;
+}
+function taStep(n){
+  if(taLocked(TAM)) return toast('Liquidate the earlier month first');
+  let ta=alTa(TAM); const dt=Object.assign({},(ta&&ta.dt)||{}); dt[n]=ymd();
+  const id=ta?ta.id:'alw_t'+TAM.replace('-','');
+  alPut(id,'TA',Object.assign({k:'t',m:TAM},ta?ta.meta:{},{s:n,dt}),ta?ta.amt:10000);
+  toast(['','TA applied','Cash advance applied','','Liquidation applied','Liquidated · all set for '+mLabel(TAM)][n]);
+}
+function openTaReceipt(id){
+  const x=id?alGet(id):null;
+  if(x) return open(`<div class="sh-h"><h2>Receipt</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    <div class="amount num" style="padding-top:0"><span class="cur">${S.cur}</span>${(+x.amt).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+    <div class="card" style="padding:2px 14px"><div class="kv"><span>For</span><span>${x.n?esc(x.n):'—'}</span></div><div class="kv" style="border:0"><span>Date</span><span>${dayLabel(x.d)}</span></div></div>
+    <button class="danger" data-act="deltarc" data-id="${x.id}">Remove receipt</button>`);
+  ALAC=(alTa(TAM)||{}).ac||S.lastAcct||'acct_cash'; ALEXP=true; ALCTX='ta';
+  open(`<div class="sh-h"><h2>TA receipt · ${mLabel(TAM)}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    <div class="field"><label>Amount</label><input id="rAmt" inputmode="decimal" placeholder="0.00"></div>
+    <div class="field"><label>For</label><input id="rNote" maxlength="30" placeholder="e.g. Gas, Toll, Fare, Hotel"></div>
+    <div class="field"><label>Date</label><input id="rDate" type="date" value="${ymd()}"></div>
+    <div id="alAcct"></div>
+    <button class="save" data-act="savetarc">Add receipt</button>`);
+  drawAlAcct(); setTimeout(()=>$('#rAmt')&&$('#rAmt').focus(),300);
+}
+function saveTaReceipt(){
+  const amt=r2(+String($('#rAmt').value).replace(/[^\d.]/g,'')); if(!(amt>0)) return $('#rAmt').focus();
+  const d=$('#rDate').value||ymd(), n=$('#rNote').value.trim().replace(/[|]/g,''); let txId='';
+  if(ALEXP){ txId=uid(); put('tx',{id:txId,type:'expense',category:'Transport',amount:amt,note:withAcct('TA'+(n?' · '+n:''),ALAC),goalId:'',billId:'',date:d}); S.lastAcct=ALAC; }
+  alPut('alw_r'+uid(),'TA receipt',{k:'r',m:TAM,d,n,tx:txId},amt);
+  const tot=alRcpt(TAM).reduce((s,x)=>s+x.amt,0), cap=(alTa(TAM)||{}).amt||10000;
+  close(); toast(tot>=cap?'Receipts complete — ready to liquidate 🎉':'Receipt added · '+money(Math.max(0,cap-tot),false)+' to go');
+}
 let TR={};
 function openTransfer(from){
   TR={from:from||S.lastAcct||'acct_cash',to:''}; if(isCredit(TR.from)) TR.from='acct_cash';
@@ -997,7 +1245,7 @@ function openSettings(){
       <div class="kv"><span>Waiting to sync</span><span>${S.queue.length}</span></div>
       <div class="kv"><span>Last synced</span><span>${last}</span></div>
       <div class="kv"><span>Daily summary</span><span>9:00 PM by email</span></div>
-      <div class="kv"><span>App version</span><span>2.6 · Dec 3</span></div>
+      <div class="kv"><span>App version</span><span>2.7 · Dec 14</span></div>
     </div>
     <button class="sub" data-act="newacct">+ Add card</button>
     <button class="sub" data-act="email">Send today's summary now</button>
@@ -1016,7 +1264,7 @@ function toast(msg,undo){
 
 /* ================= Events ================= */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-act],[data-tab],[data-tx],[data-key],[data-type],[data-cat],[data-goalpick],[data-filter],[data-goal],[data-editgoal],[data-pay],[data-bill],[data-bfreq],[data-theme-pick],[data-acct],[data-acctpick],[data-paywith],[data-bmode],[data-bent],[data-aft],[data-afp],[data-wc],[data-trf],[data-trt],[data-bscope],[data-billf]');
+  const el=e.target.closest('[data-act],[data-tab],[data-tx],[data-key],[data-type],[data-cat],[data-goalpick],[data-filter],[data-goal],[data-editgoal],[data-pay],[data-bill],[data-bfreq],[data-theme-pick],[data-acct],[data-acctpick],[data-paywith],[data-bmode],[data-bent],[data-aft],[data-afp],[data-wc],[data-trf],[data-trt],[data-bscope],[data-billf],[data-at],[data-gme],[data-claim],[data-csel],[data-alac],[data-tam],[data-tarc],[data-alexp]');
   if(!el) return;
   const d=el.dataset;
   if(d.editgoal){e.stopPropagation();return openGoal(d.editgoal)}
@@ -1038,6 +1286,14 @@ document.addEventListener('click',e=>{
   if(d.acct) return openAcct(d.acct);
   if(d.bfreq){BF=d.bfreq;return drawBF()}
   if(d.bscope){BS=d.bscope;return drawBF()}
+  if(d.at){AT=d.at;return render()}
+  if(d.gme) return openGme(d.gme);
+  if(d.claim) return openClaim(d.claim);
+  if(d.csel){CSEL[d.csel]=!CSEL[d.csel];return drawClaimSel()}
+  if(d.alac){ALAC=d.alac;return drawAlAcct()}
+  if(d.alexp){ALEXP=!ALEXP;return drawAlAcct()}
+  if(d.tam){const [y,m]=TAM.split('-').map(Number);TAM=ym(new Date(y,m-1+(d.tam==='next'?1:-1),1));return render()}
+  if(d.tarc) return openTaReceipt(d.tarc);
   if(d.billf){BILLF=d.billf;return render()}
   if(d.bmode){BM=d.bmode;return drawBF()}
   if(d.wc){
@@ -1066,6 +1322,21 @@ document.addEventListener('click',e=>{
     case 'eye': S.hide=!S.hide; persist(); render(); if(navigator.vibrate) navigator.vibrate(8); return;
     case 'balances': return openBalances();
     case 'newacct': return openAcctForm();
+    case 'allow': AT=d.id||AT; return go('allow');
+    case 'newgme': return openGme();
+    case 'savegme': return saveGme();
+    case 'delgme': { const r=alGet(d.id); if(r&&r.tx) del('tx',r.tx); del('goals',d.id); close(); return toast('GME deleted'); }
+    case 'gmestep': { const r=alGet(d.id); if(!r) return; const dt=Object.assign({},r.dt||{}); dt[r.s+1]=ymd(); alPut(d.id,'GME',Object.assign({},r.meta,{s:r.s+1,dt}),r.amt); close(); return toast(r.s===0?'Marked as applied':'Marked as approved'); }
+    case 'newclaim': CSEL={}; if(d.id) CSEL[d.id]=true; return openClaimNew();
+    case 'fileclaim': return fileClaim();
+    case 'claimcredit': return openAlCredit('claim',d.id);
+    case 'delclaim': { alGme().filter(g=>g.c===d.id).forEach(g=>alPut(g.id,'GME',Object.assign({},g.meta,{c:''}),g.amt)); del('goals',d.id); close(); return toast('Claim removed'); }
+    case 'tastep': return taStep(+d.id);
+    case 'tacredit': return openAlCredit('ta',TAM);
+    case 'alcredit': return alCredit();
+    case 'newtarc': return openTaReceipt();
+    case 'savetarc': return saveTaReceipt();
+    case 'deltarc': { const r=alGet(d.id); if(r&&r.tx) del('tx',r.tx); del('goals',d.id); close(); return toast('Receipt removed'); }
     case 'wstack': WFAN=!WFAN; WOPEN=''; layoutWallet(true); if(navigator.vibrate) navigator.vibrate(8); return;
     case 'acctdetail': return openAcct(d.id);
     case 'transfer': return openTransfer(d.id);
