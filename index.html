@@ -890,92 +890,83 @@ let AT='g', TAM=ym(new Date()), CSEL={}, ALAC='', ALEXP=true, ALCTX=null;
 const CHK='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const alAll=()=>S.goals.filter(g=>String(g.id).startsWith('alw_')).map(g=>{const r=parseRec(g);return Object.assign({},r.meta,{id:g.id,amt:+g.target||0,meta:r.meta,s:+r.meta.s||0})});
 const alGet=id=>alAll().find(x=>x.id===id);
-const alGme=()=>alAll().filter(x=>x.k==='g').sort((a,b)=>a.d<b.d?1:-1);
-const alClaims=()=>alAll().filter(x=>x.k==='c').sort((a,b)=>a.d<b.d?1:-1);
+const KIND={g:{lbl:'GME',name:'GME',icon:'food',cat:'Food',claim:'GME claim',one:true,add:'＋ Add GME',empty:'No GME yet. Tap <b class="a">＋ Add GME</b> for the meals you’ll reimburse.',ph:'e.g. Team lunch, Client dinner'},
+  x:{lbl:'Trip TA',name:'TA',icon:'transport',cat:'Transport',claim:'TA claim',one:false,add:'＋ Add trip',empty:'No trips yet. Tap <b class="a">＋ Add trip</b> for a Grab or rider to a meeting.',ph:'e.g. Grab to client meeting'}};
+const alEnt=k=>alAll().filter(x=>x.k===k).sort((a,b)=>a.d<b.d?1:-1);
+const alGme=()=>alEnt('g');
+const alClaims=k=>alAll().filter(x=>x.k==='c'&&(!k||(x.t||'g')===k)).sort((a,b)=>a.d<b.d?1:-1);
 const alTa=m=>alAll().find(x=>x.k==='t'&&x.m===m);
 const alRcpt=m=>alAll().filter(x=>x.k==='r'&&x.m===m).sort((a,b)=>a.d<b.d?1:-1);
 function alPut(id,label,meta,amt){const old=S.goals.find(g=>g.id===id);put('goals',Object.assign({},old||{},{id,name:encName(label,meta),target:r2(+amt||0)}));}
 const mLabel=m=>monthName(m).split(' ')[0];
-function gmeStatus(g){
-  if(g.c){const c=alGet(g.c); if(c&&c.s>=2) return ['Credited','p-done']; return ['Claim filed','p-wait'];}
-  return [['Not applied','p-todo'],['For approval','p-wait'],['Approved · to claim','p-ok']][g.s]||['—','p-todo'];
-}
 function taLocked(m){ // earlier month with TA not yet liquidated
   return alAll().filter(x=>x.k==='t'&&x.m<m&&x.s<5).sort((a,b)=>a.m<b.m?-1:1)[0]||null;
 }
-function allowHomeCard(){
-  const g=alGme(), pend=g.filter(x=>!(x.c&&(alGet(x.c)||{}).s>=2));
-  const notAp=g.filter(x=>!x.c&&x.s===0).length, forAp=g.filter(x=>!x.c&&x.s===1).length, toClaim=g.filter(x=>!x.c&&x.s===2).length, inCl=alClaims().filter(c=>c.s<2).length;
-  const m=ym(new Date()), ta=alTa(m), tot=alRcpt(m).reduce((s,x)=>s+x.amt,0), cap=ta?ta.amt||10000:10000;
-  const taStep=!ta?'Tap to start this month':['Not applied','TA applied','Cash advance applied','Collecting receipts','Liquidation applied','Liquidated'][ta.s];
-  return `<div class="sec-h" style="margin-top:4px"><h3>Allowances</h3><button data-act="allow">Open</button></div>
-  <div class="altiles">
-    <button class="altile" data-act="allow" data-id="g"><span class="glow" style="background:#ffa94d"></span>
-      <div class="k"><span>GME</span><span>${g.length?pend.length+' open':''}</span></div>
-      <div class="v num">${money(pend.reduce((s,x)=>s+x.amt,0),false)}</div>
-      <div class="s">${notAp?notAp+' to apply':forAp?forAp+' for approval':toClaim?toClaim+' ready to claim':inCl?inCl+' claim for approval':g.length?'All credited':'Tap to add your first GME'}</div></button>
-    <button class="altile" data-act="allow" data-id="t"><span class="glow" style="background:#6db3ff"></span>
-      <div class="k"><span>TA · ${mLabel(m).slice(0,3)}</span><span>${Math.min(100,Math.round(tot/cap*100))}%</span></div>
-      <div class="v num">${money(tot,false)}<span style="font-size:12px;color:var(--mute);font-weight:500"> / ${money(cap,false)}</span></div>
-      <div class="s">${taStep}</div></button>
-  </div>`;
+function entStatus(g){
+  if(g.c){const c=alGet(g.c); if(c&&c.s>=2) return ['Credited','p-done']; if(c&&c.ap) return ['Claim approved','p-ok']; return ['Claim filed','p-wait'];}
+  return [['Not applied','p-todo'],['For approval','p-wait'],['Approved · to claim','p-ok']][g.s]||['—','p-todo'];
 }
+const gmeStatus=entStatus;
 function renderAllow(){
   const head=`<div class="month" style="margin-bottom:14px"><b style="font-size:22px">Allowances</b><span class="note" style="margin:0">DingTalk tracker</span></div>
-    <div class="seg"><button class="${AT==='g'?'on':''}" data-at="g">GME</button><button class="${AT==='t'?'on':''}" data-at="t">TA</button></div>`;
-  $('#v-allow').innerHTML=head+(AT==='g'?gmeView():taView());
+    <div class="seg"><button class="${AT==='g'?'on':''}" data-at="g">GME</button><button class="${AT==='t'?'on':''}" data-at="t">Monthly TA</button><button class="${AT==='x'?'on':''}" data-at="x">Trip TA</button></div>`;
+  $('#v-allow').innerHTML=head+(AT==='t'?taView():entView(AT==='x'?'x':'g'));
 }
-function gmeView(){
-  const g=alGme(), cl=alClaims();
+function entView(k){
+  const K=KIND[k], g=alEnt(k), cl=alClaims(k);
   const forAp=g.filter(x=>!x.c&&x.s<2), ready=g.filter(x=>!x.c&&x.s===2);
   const inClaim=cl.filter(c=>c.s<2), done=cl.filter(c=>c.s>=2);
   const sumA=a=>a.reduce((s,x)=>s+x.amt,0);
-  const row=x=>{const [t,c]=gmeStatus(x);return `<button class="row" data-gme="${x.id}">${avHtml('food')}
+  const row=x=>{const [t,c]=entStatus(x);return `<button class="row" data-gme="${x.id}">${avHtml(K.icon)}
     <div class="mid"><div class="t">${dayLabel(x.d)}${x.n?' · '+esc(x.n):''}</div><div class="s">${x.rc||1} receipt${(x.rc||1)>1?'s':''}</div></div>
     <div style="text-align:right"><div class="amt num">${money(x.amt)}</div><span class="pill ${c}">${t}</span></div></button>`};
   const crow=c=>{const n=g.filter(x=>x.c===c.id).length;return `<button class="row" data-claim="${c.id}">${avHtml('reimbursement')}
-    <div class="mid"><div class="t">Claim · ${n} GME${n>1?'s':''}</div><div class="s">Filed ${dayLabel(c.d)}${c.cd?' · credited '+dayLabel(c.cd):''}</div></div>
-    <div style="text-align:right"><div class="amt num">${money(c.amt)}</div><span class="pill ${c.s>=2?'p-done':'p-wait'}">${c.s>=2?'Credited':'For approval'}</span></div></button>`};
-  return `<div class="hero" style="margin-top:14px"><div class="lbl">GME not yet credited</div>
+    <div class="mid"><div class="t">${K.name} claim · ${n} item${n>1?'s':''}</div><div class="s">Filed ${dayLabel(c.d)}${c.cd?' · credited '+dayLabel(c.cd):''}</div></div>
+    <div style="text-align:right"><div class="amt num">${money(c.amt)}</div><span class="pill ${c.s>=2?'p-done':c.ap?'p-ok':'p-wait'}">${c.s>=2?'Credited':c.ap?'Approved':'For approval'}</span></div></button>`};
+  return `<div class="hero" style="margin-top:14px"><div class="lbl">${K.lbl} not yet credited</div>
       <div class="big num" style="margin-bottom:12px">${splitMoney(sumA(forAp)+sumA(ready)+sumA(g.filter(x=>x.c&&inClaim.some(c=>c.id===x.c))))}</div>
       <div class="trio"><div><div class="lbl">Approval</div><b class="num">${money(sumA(forAp),false)}</b></div>
       <div><div class="lbl">To claim</div><b class="num a">${money(sumA(ready),false)}</b></div>
-      <div><div class="lbl">Claimed</div><b class="num b">${money(sumA(inClaim),false)}</b></div></div></div>
+      <div><div class="lbl">Claimed</div><b class="num b">${money(sumA(g.filter(x=>x.c&&inClaim.some(c=>c.id===x.c))),false)}</b></div></div></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
-      <button class="sub" style="margin:0" data-act="newgme">＋ Add GME</button>
-      <button class="sub" style="margin:0;${ready.length?'color:var(--aqua)':''}" data-act="newclaim" ${ready.length?'':'disabled'}>Create claim${ready.length?' ('+ready.length+')':''}</button></div>
-    ${forAp.length||ready.length?`<div class="sec"><div class="sec-h"><h3>GME</h3></div><div class="card list">${forAp.concat(ready).map(row).join('')}</div></div>`:''}
-    ${inClaim.length?`<div class="sec"><div class="sec-h"><h3>Claims for approval</h3></div><div class="card list">${inClaim.map(crow).join('')}</div></div>`:''}
+      <button class="sub" style="margin:0" data-act="newgme" data-id="${k}">${K.add}</button>
+      <button class="sub" style="margin:0;${ready.length?'color:var(--aqua)':''}" data-act="newclaim" data-k="${k}" ${ready.length?'':'disabled'}>Create claim${ready.length?' ('+ready.length+')':''}</button></div>
+    ${forAp.length||ready.length?`<div class="sec"><div class="sec-h"><h3>${k==='x'?'Trips':'GME'}</h3></div><div class="card list">${forAp.concat(ready).map(row).join('')}</div></div>`:''}
+    ${inClaim.length?`<div class="sec"><div class="sec-h"><h3>Claims in progress</h3></div><div class="card list">${inClaim.map(crow).join('')}</div></div>`:''}
     ${done.length?`<div class="sec"><div class="sec-h"><h3>Credited</h3></div><div class="card list">${done.slice(0,8).map(crow).join('')}</div></div>`:''}
-    ${!g.length?'<div class="card empty" style="margin-top:14px">No GME yet. Tap <b class="a">＋ Add GME</b> for the meals you’ll reimburse.</div>':''}`;
+    ${!g.length?`<div class="card empty" style="margin-top:14px">${K.empty}</div>`:''}`;
 }
 function stepper(steps){return `<div class="steps">${steps.map(s=>`<div class="step ${s.done?'done':s.cur?'cur':''}"><span class="sd">${s.done?CHK:''}</span>
   <div><div class="st">${s.t}</div>${s.sub?`<div class="ss">${s.sub}</div>`:''}</div></div>`).join('')}</div>`}
-function openGme(id){
-  const x=id?alGet(id):null;
+let EK='g';
+function openGme(id,k){
+  const x=id?alGet(id):null; EK=x?x.k:(k||'g'); const K=KIND[EK];
   if(x){
-    const [t,c]=gmeStatus(x), cl=x.c?alGet(x.c):null, dt=x.dt||{};
-    const steps=[{t:'Recorded',sub:dayLabel(x.d),done:true},{t:'Applied on DingTalk',sub:dt[1]?dayLabel(dt[1]):'',done:x.s>=1,cur:x.s===0},
-      {t:'Approved',sub:dt[2]?dayLabel(dt[2]):'',done:x.s>=2,cur:x.s===1},{t:'Included in a claim',sub:cl?'Filed '+dayLabel(cl.d):'',done:!!cl,cur:x.s===2&&!cl},
-      {t:'Credited',sub:cl&&cl.cd?dayLabel(cl.cd):'',done:!!(cl&&cl.s>=2),cur:!!(cl&&cl.s<2)}];
-    const act=x.c?'':x.s===0?`<button class="save" data-act="gmestep" data-id="${x.id}">Mark as applied on DingTalk</button>`
-      :x.s===1?`<button class="save" data-act="gmestep" data-id="${x.id}">Mark as approved</button>`
-      :`<button class="save" data-act="newclaim" data-id="${x.id}">Create claim</button>`;
-    return open(`<div class="sh-h"><h2>GME · ${dayLabel(x.d)}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    const [t,c]=entStatus(x), cl=x.c?alGet(x.c):null, dt=x.dt||{};
+    const steps=[{t:'Recorded',sub:dayLabel(x.d),done:true},
+      {t:K.name+' applied on DingTalk',sub:dt[1]?dayLabel(dt[1]):'',done:x.s>=1,cur:x.s===0},
+      {t:K.name+' approved',sub:dt[2]?dayLabel(dt[2]):'',done:x.s>=2,cur:x.s===1},
+      {t:'Claim filed for reimbursement',sub:cl?dayLabel(cl.d):'',done:!!cl,cur:x.s===2&&!cl},
+      {t:'Claim approved',sub:cl&&cl.ap?dayLabel(cl.ap):'',done:!!(cl&&(cl.ap||cl.s>=2)),cur:!!(cl&&!cl.ap&&cl.s<2)},
+      {t:'Credited',sub:cl&&cl.cd?dayLabel(cl.cd):'',done:!!(cl&&cl.s>=2),cur:!!(cl&&cl.ap&&cl.s<2)}];
+    const act=x.c?'':x.s===0?`<button class="save" data-act="gmestep" data-id="${x.id}">Mark ${K.name} as applied</button>`
+      :x.s===1?`<button class="save" data-act="gmestep" data-id="${x.id}">Mark ${K.name} as approved</button>`
+      :`<button class="save" data-act="newclaim" data-id="${x.id}" data-k="${x.k}">Create claim</button>`;
+    return open(`<div class="sh-h"><h2>${K.lbl} · ${dayLabel(x.d)}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
       <div class="amount num" style="padding-top:0"><span class="cur">${S.cur}</span>${(+x.amt).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
       <div style="text-align:center;margin-bottom:14px"><span class="pill ${c}">${t}</span> <span class="note">${x.rc||1} receipt${(x.rc||1)>1?'s':''}${x.n?' · '+esc(x.n):''}</span></div>
       <div class="card" style="padding:16px">${stepper(steps)}</div>
-      ${act}${x.c?(cl&&cl.s<2?`<button class="sub" data-claim="${cl.id}">Open claim</button>`:''):`<button class="danger" data-act="delgme" data-id="${x.id}">Delete GME</button>`}`);
+      ${act}${x.c?(cl&&cl.s<2?`<button class="sub" data-claim="${cl.id}">Open claim</button>`:''):`<button class="danger" data-act="delgme" data-id="${x.id}">Delete</button>`}`);
   }
-  ALAC=S.lastAcct&&!isCredit(S.lastAcct)?S.lastAcct:'acct_cash'; ALEXP=true; ALCTX='gme';
-  open(`<div class="sh-h"><h2>New GME</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
-    <div class="note" style="margin:0 2px 8px">One GME per day. Put the total of all that day’s receipts.</div>
+  ALAC=S.lastAcct||'acct_cash'; ALEXP=true; ALCTX='ent';
+  open(`<div class="sh-h"><h2>${EK==='x'?'New trip (TA)':'New GME'}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    <div class="note" style="margin:0 2px 8px">${EK==='x'?'A ride for work (Grab, rider, taxi). Apply TA first, then claim once approved.':'One GME per day. Put the total of all that day’s receipts.'}</div>
     <div class="field"><label>Date</label><input id="gDate" type="date" value="${ymd()}"></div>
-    <div class="field"><label>Total</label><input id="gAmt" inputmode="decimal" placeholder="0.00"></div>
-    <div class="field"><label>Receipts</label><input id="gRc" inputmode="numeric" placeholder="How many (e.g. 2)"></div>
-    <div class="field"><label>Note</label><input id="gNote" maxlength="30" placeholder="e.g. Team lunch, Client dinner"></div>
+    <div class="field"><label>Amount</label><input id="gAmt" inputmode="decimal" placeholder="0.00"></div>
+    <div class="field"><label>${EK==='x'?'Purpose':'Note'}</label><input id="gNote" maxlength="30" placeholder="${K.ph}"></div>
+    <div class="field"><label>Receipts</label><input id="gRc" inputmode="numeric" placeholder="How many (e.g. 1)"></div>
     <div id="alAcct"></div>
-    <button class="save" data-act="savegme">Add GME</button>`);
+    <button class="save" data-act="savegme">${EK==='x'?'Add trip':'Add GME'}</button>`);
   drawAlAcct();
 }
 function drawAlAcct(){
@@ -985,42 +976,45 @@ function drawAlAcct(){
     ${ALEXP?`<div class="flabel" style="margin-top:2px">Paid from</div><div class="chips">${ACCTS.map(a=>`<button class="chip ${ALAC===a.id?'on':''}" data-alac="${a.id}"><span class="chip-dot" style="background:${a.c[0]}"></span>${esc(a.name)}</button>`).join('')}</div>`:''}`;
 }
 function saveGme(){
-  const amt=r2(+String($('#gAmt').value).replace(/[^\d.]/g,'')); if(!(amt>0)) return $('#gAmt').focus();
-  const d=$('#gDate').value||ymd(), dup=alGme().find(x=>x.d===d&&!x.c);
-  if(dup) return toast('You already have a GME on '+dayLabel(d)+' — edit that one');
-  const id='alw_g'+uid(), n=$('#gNote').value.trim().replace(/[|]/g,''), rc=Math.max(1,parseInt($('#gRc').value)||1);
+  const K=KIND[EK], amt=r2(+String($('#gAmt').value).replace(/[^\d.]/g,'')); if(!(amt>0)) return $('#gAmt').focus();
+  const d=$('#gDate').value||ymd();
+  if(K.one&&alEnt(EK).find(x=>x.d===d&&!x.c)) return toast('You already have a GME on '+dayLabel(d)+' — edit that one');
+  const id='alw_'+EK+uid(), n=$('#gNote').value.trim().replace(/[|]/g,''), rc=Math.max(1,parseInt($('#gRc').value)||1);
   let txId='';
-  if(ALEXP){ txId=uid(); put('tx',{id:txId,type:'expense',category:'Food',amount:amt,note:withAcct('GME'+(n?' · '+n:''),ALAC),goalId:'',billId:'',date:d}); S.lastAcct=ALAC; }
-  alPut(id,'GME',{k:'g',d,rc,n,s:0,tx:txId},amt); close(); toast('GME added');
+  if(ALEXP){ txId=uid(); put('tx',{id:txId,type:'expense',category:K.cat,amount:amt,note:withAcct((EK==='x'?'TA trip':'GME')+(n?' · '+n:''),ALAC),goalId:'',billId:'',date:d}); S.lastAcct=ALAC; }
+  alPut(id,K.name,{k:EK,d,rc,n,s:0,tx:txId},amt); close(); toast(EK==='x'?'Trip added':'GME added');
 }
 function openClaimNew(){
-  open(`<div class="sh-h"><h2>Create claim</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
-    <div class="note" style="margin:0 2px 10px">Pick the approved GMEs to include in one claim.</div>
+  open(`<div class="sh-h"><h2>Create ${KIND[EK].name} claim</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    <div class="note" style="margin:0 2px 10px">Pick the approved ${EK==='x'?'trips':'GMEs'} to include in one claim.</div>
     <div class="card" id="csel"></div>
     <div class="card" style="padding:4px 14px;margin-top:10px"><div class="kv" style="border:0;font-weight:650"><span style="color:var(--text)">Claim total</span><span class="num" id="ctot"></span></div></div>
     <button class="save" data-act="fileclaim">File claim on DingTalk</button>`);
   drawClaimSel();
 }
 function drawClaimSel(){
-  const ready=alGme().filter(x=>!x.c&&x.s===2);
+  const ready=alEnt(EK).filter(x=>!x.c&&x.s===2);
   $('#csel').innerHTML=ready.map(x=>`<button class="selrow ${CSEL[x.id]?'on':''}" data-csel="${x.id}"><span class="cbox">${CSEL[x.id]?CHK:''}</span>
-    <div class="mid"><div class="t">${dayLabel(x.d)}${x.n?' · '+esc(x.n):''}</div><div class="s">${x.rc||1} receipt${(x.rc||1)>1?'s':''}</div></div><div class="amt num">${money(x.amt)}</div></button>`).join('')||'<div class="empty">No approved GME yet.</div>';
+    <div class="mid"><div class="t">${dayLabel(x.d)}${x.n?' · '+esc(x.n):''}</div><div class="s">${x.rc||1} receipt${(x.rc||1)>1?'s':''}</div></div><div class="amt num">${money(x.amt)}</div></button>`).join('')||'<div class="empty">Nothing approved yet.</div>';
   $('#ctot').textContent=money(ready.filter(x=>CSEL[x.id]).reduce((s,x)=>s+x.amt,0));
 }
 function fileClaim(){
-  const pick=alGme().filter(x=>!x.c&&x.s===2&&CSEL[x.id]); if(!pick.length) return toast('Select at least one GME');
-  const id='alw_c'+uid(); alPut(id,'Claim',{k:'c',d:ymd(),s:1},pick.reduce((s,x)=>s+x.amt,0));
-  pick.forEach(x=>alPut(x.id,'GME',Object.assign({},x.meta,{c:id}),x.amt));
-  close(); toast('Claim filed · '+pick.length+' GME');
+  const pick=alEnt(EK).filter(x=>!x.c&&x.s===2&&CSEL[x.id]); if(!pick.length) return toast('Select at least one');
+  const id='alw_c'+uid(); alPut(id,'Claim',{k:'c',t:EK,d:ymd(),s:1},pick.reduce((s,x)=>s+x.amt,0));
+  pick.forEach(x=>alPut(x.id,KIND[EK].name,Object.assign({},x.meta,{c:id}),x.amt));
+  close(); toast('Claim filed · '+pick.length+' item'+(pick.length>1?'s':''));
 }
 function openClaim(id){
-  const c=alGet(id); if(!c) return; const items=alGme().filter(x=>x.c===id);
-  open(`<div class="sh-h"><h2>Claim</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+  const c=alGet(id); if(!c) return; const k=c.t||'g', items=alEnt(k).filter(x=>x.c===id);
+  open(`<div class="sh-h"><h2>${KIND[k].name} claim</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
     <div class="amount num" style="padding-top:0"><span class="cur">${S.cur}</span>${(+c.amt).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
-    <div class="card" style="padding:16px">${stepper([{t:'Claim filed on DingTalk',sub:dayLabel(c.d),done:true},{t:'Credited',sub:c.cd?dayLabel(c.cd)+' · '+esc(acctName(c.ac)):'',done:c.s>=2,cur:c.s<2}])}</div>
-    <div class="flabel">Included GME</div>
-    <div class="card list">${items.map(x=>`<div class="row">${avHtml('food')}<div class="mid"><div class="t">${dayLabel(x.d)}${x.n?' · '+esc(x.n):''}</div><div class="s">${x.rc||1} receipt${(x.rc||1)>1?'s':''}</div></div><div class="amt num">${money(x.amt)}</div></div>`).join('')}</div>
-    ${c.s<2?`<button class="save" data-act="claimcredit" data-id="${id}">Mark as credited</button><button class="danger" data-act="delclaim" data-id="${id}">Cancel claim</button>`:''}`);
+    <div class="card" style="padding:16px">${stepper([{t:'Claim filed on DingTalk',sub:dayLabel(c.d),done:true},
+      {t:'Claim approved',sub:c.ap?dayLabel(c.ap):'',done:!!(c.ap||c.s>=2),cur:!c.ap&&c.s<2},
+      {t:'Credited',sub:c.cd?dayLabel(c.cd)+' · '+esc(acctName(c.ac)):'',done:c.s>=2,cur:!!c.ap&&c.s<2}])}</div>
+    <div class="flabel">Included</div>
+    <div class="card list">${items.map(x=>`<div class="row">${avHtml(KIND[k].icon)}<div class="mid"><div class="t">${dayLabel(x.d)}${x.n?' · '+esc(x.n):''}</div><div class="s">${x.rc||1} receipt${(x.rc||1)>1?'s':''}</div></div><div class="amt num">${money(x.amt)}</div></div>`).join('')}</div>
+    ${c.s<2?(c.ap?`<button class="save" data-act="claimcredit" data-id="${id}">Mark as credited</button>`:`<button class="save" data-act="claimap" data-id="${id}">Mark claim as approved</button><button class="sub" data-act="claimcredit" data-id="${id}">Already credited</button>`)
+      +`<button class="danger" data-act="delclaim" data-id="${id}">Cancel claim</button>`:''}`);
 }
 function openAlCredit(kind,ref){
   ALCTX='credit'; ALAC=S.lastAcct&&!isCredit(S.lastAcct)?S.lastAcct:'acct_unionbank';
@@ -1038,8 +1032,8 @@ function alCredit(){
   const {kind,ref}=window._alc||{}; const amt=r2(+String($('#crAmt').value).replace(/[^\d.]/g,'')); if(!(amt>0)) return $('#crAmt').focus();
   const d=$('#crDate').value||ymd(), txId=uid();
   if(kind==='claim'){ const c=alGet(ref); if(!c) return;
-    put('tx',{id:txId,type:'income',category:'Reimbursement',amount:amt,note:withAcct('GME claim',ALAC),goalId:'',billId:'',date:d});
-    alPut(ref,'Claim',Object.assign({},c.meta,{s:2,cd:d,ac:ALAC,tx:txId}),c.amt); close(); return toast('Claim credited · '+acctName(ALAC)); }
+    put('tx',{id:txId,type:'income',category:'Reimbursement',amount:amt,note:withAcct(KIND[c.t||'g'].claim,ALAC),goalId:'',billId:'',date:d});
+    alPut(ref,'Claim',Object.assign({},c.meta,{s:2,ap:c.ap||d,cd:d,ac:ALAC,tx:txId}),c.amt); close(); return toast('Claim credited · '+acctName(ALAC)); }
   const ta=alTa(ref); if(!ta) return; const dt=Object.assign({},ta.dt||{}); dt[3]=d;
   put('tx',{id:txId,type:'income',category:'Cash advance',amount:amt,note:withAcct('TA cash advance · '+mLabel(ref),ALAC),goalId:'',billId:'',date:d});
   alPut(ta.id,'TA',Object.assign({},ta.meta,{s:3,ac:ALAC,tx:txId,dt}),amt); close(); toast('Cash advance credited · '+acctName(ALAC));
@@ -1246,7 +1240,7 @@ function openSettings(){
       <div class="kv"><span>Waiting to sync</span><span>${S.queue.length}</span></div>
       <div class="kv"><span>Last synced</span><span>${last}</span></div>
       <div class="kv"><span>Daily summary</span><span>9:00 PM by email</span></div>
-      <div class="kv"><span>App version</span><span>2.9 · Dec 14</span></div>
+      <div class="kv"><span>App version</span><span>3.0 · Dec 14</span></div>
     </div>
     <button class="sub" data-act="newacct">+ Add card</button>
     <button class="sub" data-act="email">Send today's summary now</button>
@@ -1325,14 +1319,15 @@ document.addEventListener('click',e=>{
     case 'balances': return openBalances();
     case 'newacct': return openAcctForm();
     case 'allow': AT=d.id||AT; return go('allow');
-    case 'newgme': return openGme();
+    case 'newgme': return openGme(null,d.id||'g');
     case 'savegme': return saveGme();
     case 'delgme': { const r=alGet(d.id); if(r&&r.tx) del('tx',r.tx); del('goals',d.id); close(); return toast('GME deleted'); }
-    case 'gmestep': { const r=alGet(d.id); if(!r) return; const dt=Object.assign({},r.dt||{}); dt[r.s+1]=ymd(); alPut(d.id,'GME',Object.assign({},r.meta,{s:r.s+1,dt}),r.amt); close(); return toast(r.s===0?'Marked as applied':'Marked as approved'); }
-    case 'newclaim': CSEL={}; if(d.id) CSEL[d.id]=true; return openClaimNew();
+    case 'gmestep': { const r=alGet(d.id); if(!r) return; const dt=Object.assign({},r.dt||{}); dt[r.s+1]=ymd(); alPut(d.id,KIND[r.k].name,Object.assign({},r.meta,{s:r.s+1,dt}),r.amt); close(); return toast(r.s===0?'Marked as applied':'Marked as approved'); }
+    case 'claimap': { const c=alGet(d.id); if(!c) return; alPut(d.id,'Claim',Object.assign({},c.meta,{ap:ymd()}),c.amt); close(); return toast('Claim approved'); }
+    case 'newclaim': CSEL={}; EK=d.k||(d.id&&(alGet(d.id)||{}).k)||'g'; if(d.id) CSEL[d.id]=true; return openClaimNew();
     case 'fileclaim': return fileClaim();
     case 'claimcredit': return openAlCredit('claim',d.id);
-    case 'delclaim': { alGme().filter(g=>g.c===d.id).forEach(g=>alPut(g.id,'GME',Object.assign({},g.meta,{c:''}),g.amt)); del('goals',d.id); close(); return toast('Claim removed'); }
+    case 'delclaim': { alAll().filter(g=>g.c===d.id).forEach(g=>alPut(g.id,KIND[g.k].name,Object.assign({},g.meta,{c:''}),g.amt)); del('goals',d.id); close(); return toast('Claim removed'); }
     case 'tastep': return taStep(+d.id);
     case 'tacredit': return openAlCredit('ta',TAM);
     case 'alcredit': return alCredit();
