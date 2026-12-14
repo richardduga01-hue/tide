@@ -631,11 +631,11 @@ function renderHome(){
     <button class="edit-b" data-act="balances">Update balances</button></div>
   <div class="wallet">${ACCTS.map((a,i)=>{const v=acctBal(a.id),ci=a.credit?creditInfo(a.id):null;
     return `<div class="wcard ${a.credit?'wcredit':''}" data-wc="${a.id}" style="background:${acctGrad(a)};z-index:${ACCTS.length-i};${a.credit?'border-color:'+hexA(a.acc,.38):''}">
-      <div class="w-top"><span class="mono" ${a.credit?`style="background:${monoBg(a)}"`:''}>${esc(a.mono)}</span><span class="w-name">${esc(a.name)}</span><span class="w-bal num" ${a.credit?`style="color:${a.acc}"`:''}>${miniMoney(a.credit?v:v)}</span></div>
+      <div class="w-top"><span class="mono" ${a.credit?`style="background:${monoBg(a)}"`:''}>${esc(a.mono)}</span><span class="w-name">${esc(a.name)}</span><span class="w-bal num" ${a.credit?`style="color:${a.acc}"`:''}>${a.credit?miniMoney(-v):miniMoney(v)}</span></div>
       <div class="w-shine"></div>
       <div class="w-body">
         <div class="w-ico">${a.credit?'<span class="emv"></span>':''}<svg viewBox="0 0 24 24" class="nfc"><path d="M8.5 7.5a6.5 6.5 0 0 1 0 9M12 5a10 10 0 0 1 0 14M5 10a3 3 0 0 1 0 4"/></svg></div>
-        <div><div class="ac-lbl">${a.credit?'Outstanding balance':(a.sub||'Available')}</div><div class="ac-bal num" ${a.credit?`style="color:${a.acc}"`:''}>${splitMoney(v)}</div></div>
+        <div><div class="ac-lbl">${a.credit?'Outstanding balance':(a.sub||'Available')}</div><div class="ac-bal num" ${a.credit?`style="color:${a.acc}"`:''}>${a.credit&&v>0.004&&!S.hide?'−':''}${splitMoney(v)}</div></div>
         <div class="w-foot"><span class="w-info">${a.credit?(ci.due>0?'Due '+shortDate(ci.dueDate)+' · '+money(ci.due):'Next statement '+shortDate(ci.nextCut)):(a.sub||'')}</span>
           <span class="w-hint">${ACCTS.length} cards · tap to open</span><span class="w-acts">${a.credit
             ?`<button class="w-act" data-act="acctadd" data-id="${a.id}">＋ Purchase</button>${acctBal(a.id)>0.004?`<button class="w-act" data-pay="${a.id}">Pay</button>`:''}`
@@ -841,7 +841,7 @@ function openAcct(id){
     return open(`<div class="sh-h"><h2>${a.name}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
     <div class="acard" style="width:100%;max-width:none;background:${acctGrad(a)};box-shadow:none;border:1px solid ${hexA(a.acc,.4)}">
       <div class="ac-top"><span class="ac-name">${esc(a.name)}</span><span class="mono" style="background:${monoBg(a)}">${esc(a.mono)}</span></div>
-      <div><div class="ac-lbl">Outstanding balance</div><div class="ac-bal num" style="color:${a.acc}">${money(ow)}</div></div></div>
+      <div><div class="ac-lbl">Outstanding balance</div><div class="ac-bal num" style="color:${a.acc}">${ow>0.004&&!S.hide?'−':''}${money(ow)}</div></div></div>
     <div class="card" style="padding:2px 14px;margin-top:10px">
       <div class="kv"><span>Statement ${shortDate(ci.cut)} · due ${shortDate(ci.dueDate)}</span><span class="num ${ci.due>0&&ci.days<0?'r':''}">${ci.due>0?money(ci.due):'Paid'}</span></div>
       <div class="kv" style="border:0"><span>Unbilled · next statement ${shortDate(ci.nextCut)}</span><span class="num">${money(ci.unbilled)}</span></div></div>
@@ -1365,7 +1365,7 @@ function openSettings(){
       <div class="kv"><span>Waiting to sync</span><span>${S.queue.length}</span></div>
       <div class="kv"><span>Last synced</span><span>${last}</span></div>
       <div class="kv"><span>Daily summary</span><span>9:00 PM by email</span></div>
-      <div class="kv"><span>App version</span><span>3.5 · Dec 14</span></div>
+      <div class="kv"><span>App version</span><span>3.6 · Dec 14</span></div>
     </div>
     <button class="sub" data-act="newacct">+ Add card</button>
     <button class="sub" data-act="email">Send today's summary now</button>
