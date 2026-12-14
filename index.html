@@ -79,6 +79,14 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .a{color:var(--aqua)} .b{color:var(--blue)} .r{color:var(--red)} .m{color:var(--mute)}
 
 .sec{margin-top:26px}
+.scanrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 4px}
+.scanbtn{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:14px;border:1px dashed var(--aqua);color:var(--aqua);background:var(--aquaT);font-weight:600;font-size:14px}
+.scanbtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.scanstat{display:flex;gap:12px;align-items:center;margin-top:10px;padding:10px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.scanstat img{width:46px;height:58px;object-fit:cover;border-radius:8px;flex:none}
+.scanstat .t{font-size:13.5px;font-weight:600}.scanstat .s{font-size:12px;color:var(--mute);margin-top:2px}
+.scanbar{height:4px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden}.scanbar i{display:block;height:100%;background:var(--aqua);transition:width .2s}
+.filled{box-shadow:0 0 0 2px var(--aqua) inset;transition:box-shadow .3s}
 .altiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .altile{padding:14px;text-align:left;border-radius:18px;background:var(--card);border:1px solid var(--line);position:relative;overflow:hidden}
 .altile .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);display:flex;justify-content:space-between}
@@ -981,6 +989,7 @@ function openGme(id,k){
   ALAC=S.lastAcct||'acct_cash'; ALEXP=true; ALCTX='ent';
   open(`<div class="sh-h"><h2>${EK==='x'?'New trip (TA)':'New GME'}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
     <div class="note" style="margin:0 2px 8px">${EK==='x'?'A ride for work (Grab, rider, taxi). Apply TA first, then claim once approved.':'One GME per day. Put the total of all that day’s receipts.'}</div>
+    ${scanUI('g')}
     <div class="field"><label>Date</label><input id="gDate" type="date" value="${ymd()}"></div>
     <div class="field"><label>Amount</label><input id="gAmt" inputmode="decimal" placeholder="0.00"></div>
     <div class="field"><label>${EK==='x'?'Purpose':'Note'}</label><input id="gNote" maxlength="30" placeholder="${K.ph}"></div>
@@ -1101,6 +1110,7 @@ function openTaReceipt(id){
     <button class="danger" data-act="deltarc" data-id="${x.id}">Remove receipt</button>`);
   ALAC=(alTa(TAM)||{}).ac||S.lastAcct||'acct_cash'; ALEXP=true; ALCTX='ta';
   open(`<div class="sh-h"><h2>TA receipt · ${mLabel(TAM)}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
+    ${scanUI('r')}
     <div class="field"><label>Amount</label><input id="rAmt" inputmode="decimal" placeholder="0.00"></div>
     <div class="field"><label>For</label><input id="rNote" maxlength="30" placeholder="e.g. Gas, Toll, Fare, Hotel"></div>
     <div class="field"><label>Date</label><input id="rDate" type="date" value="${ymd()}"></div>
@@ -1115,6 +1125,68 @@ function saveTaReceipt(){
   alPut('alw_r'+uid(),'TA receipt',{k:'r',m:TAM,d,n,tx:txId},amt);
   const tot=alRcpt(TAM).reduce((s,x)=>s+x.amt,0), cap=(alTa(TAM)||{}).amt||10000;
   close(); toast(tot>=cap?'Receipts complete — ready to liquidate 🎉':'Receipt added · '+money(Math.max(0,cap-tot),false)+' to go');
+}
+/* ================= Receipt scanner (on-device OCR) ================= */
+function scanUI(p){return `<div class="scanrow">
+  <button class="scanbtn" data-scan="${p}" data-cap="1"><svg viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo</button>
+  <button class="scanbtn" data-scan="${p}"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8 8.5"/></svg>Upload photo</button></div><div id="scanStat"></div>`}
+function loadTess(){ if(window.Tesseract) return Promise.resolve();
+  return new Promise((res,rej)=>{const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload=res; s.onerror=()=>rej(new Error('Could not load the receipt reader — check your internet')); document.head.appendChild(s);}); }
+function scanStat(img,t,s,p){const el=$('#scanStat'); if(!el) return;
+  el.innerHTML=`<div class="scanstat">${img?`<img src="${img}" alt="">`:''}<div style="flex:1;min-width:0"><div class="t">${t}</div><div class="s">${s||''}</div>${p!=null?`<div class="scanbar"><i style="width:${p}%"></i></div>`:''}</div></div>`;}
+function startScan(p,cap){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; if(cap) inp.setAttribute('capture','environment');
+  inp.onchange=()=>{const f=inp.files&&inp.files[0]; if(f) runScan(p,f);}; inp.click();
+}
+async function prepImg(file){
+  const url=URL.createObjectURL(file);
+  const img=await new Promise((r,j)=>{const i=new Image(); i.onload=()=>r(i); i.onerror=()=>j(new Error('Could not open that photo')); i.src=url;});
+  const sc=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight)), c=document.createElement('canvas');
+  c.width=Math.round(img.naturalWidth*sc); c.height=Math.round(img.naturalHeight*sc);
+  const x=c.getContext('2d'); x.drawImage(img,0,0,c.width,c.height);
+  const d=x.getImageData(0,0,c.width,c.height), a=d.data;
+  for(let i=0;i<a.length;i+=4){let g=.299*a[i]+.587*a[i+1]+.114*a[i+2]; g=(g-128)*1.35+140; g=g<0?0:g>255?255:g; a[i]=a[i+1]=a[i+2]=g;}
+  x.putImageData(d,0,0); return {canvas:c,url};
+}
+async function runScan(p,file){
+  let url='';
+  try{
+    const pr=await prepImg(file); url=pr.url;
+    scanStat(url,'Getting the reader ready…',window.Tesseract?'':'First time only · about 5 MB',5);
+    await loadTess();
+    scanStat(url,'Reading receipt…','',10);
+    const r=await Tesseract.recognize(pr.canvas,'eng',{logger:m=>{if(m.status==='recognizing text') scanStat(url,'Reading receipt…','',10+Math.round(m.progress*88));}});
+    const info=parseReceipt(r.data.text||'');
+    const set=(id,v)=>{const el=$('#'+id); if(el&&v){el.value=v; const f=el.closest('.field'); if(f){f.classList.add('filled'); setTimeout(()=>f.classList.remove('filled'),1800);}}};
+    set(p+'Amt',info.total?info.total.toFixed(2):''); set(p==='r'?'rNote':'gNote',info.store); set(p+'Date',info.date);
+    const got=[info.store,info.total?money(info.total):'',info.date?dayLabel(info.date):''].filter(Boolean);
+    scanStat(url,got.length?'Found: '+got.join(' · '):'Couldn’t read the details',got.length?'Please check and fix anything that’s off.':'Try a clearer, flatter photo — or type it in.');
+  }catch(e){ scanStat(url,'Scan didn’t work',(e&&e.message)||'Try again or type it in.'); }
+}
+function parseReceipt(text){
+  const lines=text.split(/\n/).map(s=>s.replace(/\s+/g,' ').replace(/(\d)\s*([.,])\s+(\d{2})\b/g,'$1.$3').replace(/(\d) (\.\d{2})\b/g,'$1$2').trim()).filter(Boolean);
+  const amtRe=/(\d{1,3}(?:,\d{3})+(?:\.\d{2})|\d+\.\d{2})/g, num=s=>+s.replace(/,/g,'');
+  const amts=l=>[...l.matchAll(amtRe)].map(x=>num(x[1])).filter(v=>v>0&&v<1e6);
+  let total=0;
+  const pri=[/grand\s*total/i,/total\s*amount\s*due/i,/amount\s*due/i,/total\s*due/i,/total\s*sales/i,/net\s*(amount|total)/i,/amount\s*payable/i,/(^|[^a-z])total(?!\s*(items?|qty|quantity|disc))/i];
+  outer: for(const re of pri){ for(let i=0;i<lines.length;i++){ const l=lines[i];
+    if(re.test(l)&&!/sub\s*-?\s*total|vatable|vat\s*amount|discount|change/i.test(l)){
+      let m=amts(l); if(!m.length&&lines[i+1]&&!/tender|cash|change|paid/i.test(lines[i+1])) m=amts(lines[i+1]);
+      if(m.length){ total=m[m.length-1]; break outer; } } } }
+  if(!total){ const all=[]; lines.forEach(l=>{ if(/change|tender|cash\s*$|vat|tin|tel|phone|#\s*\d/i.test(l)) return; all.push(...amts(l)); }); total=all.length?Math.max(...all):0; }
+  const skip=/official\s*receipt|sales\s*invoice|invoice|vat\s*reg|non-?vat|\btin\b|^date|^time|cashier|terminal|tel\b|phone|www|\.com|receipt|machine|serial|permit|\bmin\b|\bsn\b|accred|operated|owned|branch|street|\bst\.|\bave\b|city|brgy|barangay|welcome|thank/i;
+  let store='';
+  for(const l of lines.slice(0,10)){ const letters=(l.match(/[A-Za-z]/g)||[]).length;
+    if(letters>=3&&letters>=l.replace(/\s/g,'').length*0.6&&!skip.test(l)){ store=l.replace(/[^A-Za-z0-9&'.\- ]/g,'').replace(/\s+/g,' ').trim(); break; } }
+  store=store.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()).slice(0,30);
+  let date='';
+  const iso=text.match(/(20\d{2})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/), us=text.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/),
+    mo=text.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})/i);
+  const mk=(y,m,d)=>{y=+y;m=+m;d=+d; if(y<100)y+=2000; if(m>=1&&m<=12&&d>=1&&d<=31){const s=`${y}-${z(m)}-${z(d)}`; if(parseD(s)<=new Date(Date.now()+864e5)&&y>=2020) return s;} return '';};
+  if(iso) date=mk(iso[1],iso[2],iso[3]);
+  if(!date&&mo) date=mk(mo[3],'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(mo[1].toLowerCase().slice(0,3))/3+1,mo[2]);
+  if(!date&&us) date=mk(us[3],us[1],us[2])||mk(us[3],us[2],us[1]);
+  return {store,total:r2(total),date};
 }
 let TR={};
 function openTransfer(from){
@@ -1261,7 +1333,7 @@ function openSettings(){
       <div class="kv"><span>Waiting to sync</span><span>${S.queue.length}</span></div>
       <div class="kv"><span>Last synced</span><span>${last}</span></div>
       <div class="kv"><span>Daily summary</span><span>9:00 PM by email</span></div>
-      <div class="kv"><span>App version</span><span>3.2 · Dec 14</span></div>
+      <div class="kv"><span>App version</span><span>3.3 · Dec 14</span></div>
     </div>
     <button class="sub" data-act="newacct">+ Add card</button>
     <button class="sub" data-act="email">Send today's summary now</button>
@@ -1281,7 +1353,7 @@ function toast(msg,undo){
 
 /* ================= Events ================= */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-act],[data-tab],[data-tx],[data-key],[data-type],[data-cat],[data-goalpick],[data-filter],[data-goal],[data-editgoal],[data-pay],[data-bill],[data-bfreq],[data-theme-pick],[data-acct],[data-acctpick],[data-paywith],[data-bmode],[data-bent],[data-aft],[data-afp],[data-wc],[data-trf],[data-trt],[data-bscope],[data-billf],[data-at],[data-gme],[data-claim],[data-csel],[data-alac],[data-tam],[data-tarc],[data-alexp]');
+  const el=e.target.closest('[data-act],[data-tab],[data-tx],[data-key],[data-type],[data-cat],[data-goalpick],[data-filter],[data-goal],[data-editgoal],[data-pay],[data-bill],[data-bfreq],[data-theme-pick],[data-acct],[data-acctpick],[data-paywith],[data-bmode],[data-bent],[data-aft],[data-afp],[data-wc],[data-trf],[data-trt],[data-bscope],[data-billf],[data-at],[data-gme],[data-claim],[data-csel],[data-alac],[data-tam],[data-tarc],[data-alexp],[data-scan]');
   if(!el) return;
   const d=el.dataset;
   if(d.editgoal){e.stopPropagation();return openGoal(d.editgoal)}
@@ -1309,6 +1381,7 @@ document.addEventListener('click',e=>{
   if(d.csel){CSEL[d.csel]=!CSEL[d.csel];return drawClaimSel()}
   if(d.alac){ALAC=d.alac;return drawAlAcct()}
   if(d.alexp){ALEXP=!ALEXP;return drawAlAcct()}
+  if(d.scan) return startScan(d.scan,d.cap==='1');
   if(d.tam){const [y,m]=TAM.split('-').map(Number);TAM=ym(new Date(y,m-1+(d.tam==='next'?1:-1),1));return render()}
   if(d.tarc) return openTaReceipt(d.tarc);
   if(d.billf){BILLF=d.billf;return render()}
