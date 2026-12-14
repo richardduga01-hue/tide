@@ -85,7 +85,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .altile .v{font-size:20px;font-weight:700;margin-top:6px;letter-spacing:-.02em}
 .altile .s{font-size:12px;color:var(--mute);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .altile .glow{position:absolute;width:120px;height:120px;border-radius:50%;right:-50px;top:-60px;opacity:.18}
-.pill{display:inline-block;font-size:11px;font-weight:650;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.spill{display:inline-flex;align-items:center;height:22px;line-height:1;font-size:11px;font-weight:650;padding:0 9px;border-radius:99px;white-space:nowrap;margin-top:4px}
 .p-wait{background:rgba(245,194,107,.14);color:var(--amber)} .p-ok{background:var(--aquaT);color:var(--aqua)}
 .p-todo{background:var(--card2);color:var(--mute)} .p-done{background:rgba(60,207,142,.14);color:#3ccf8e}
 .steps{position:relative;padding:4px 0}
@@ -919,10 +919,10 @@ function entView(k){
   const sumA=a=>a.reduce((s,x)=>s+x.amt,0);
   const row=x=>{const [t,c]=entStatus(x);return `<button class="row" data-gme="${x.id}">${avHtml(K.icon)}
     <div class="mid"><div class="t">${dayLabel(x.d)}${x.n?' · '+esc(x.n):''}</div><div class="s">${x.rc||1} receipt${(x.rc||1)>1?'s':''}</div></div>
-    <div style="text-align:right"><div class="amt num">${money(x.amt)}</div><span class="pill ${c}">${t}</span></div></button>`};
+    <div style="text-align:right"><div class="amt num">${money(x.amt)}</div><span class="spill ${c}">${t}</span></div></button>`};
   const crow=c=>{const n=g.filter(x=>x.c===c.id).length;return `<button class="row" data-claim="${c.id}">${avHtml('reimbursement')}
     <div class="mid"><div class="t">${K.name} claim · ${n} item${n>1?'s':''}</div><div class="s">Filed ${dayLabel(c.d)}${c.cd?' · credited '+dayLabel(c.cd):''}</div></div>
-    <div style="text-align:right"><div class="amt num">${money(c.amt)}</div><span class="pill ${c.s>=2?'p-done':c.ap?'p-ok':'p-wait'}">${c.s>=2?'Credited':c.ap?'Approved':'For approval'}</span></div></button>`};
+    <div style="text-align:right"><div class="amt num">${money(c.amt)}</div><span class="spill ${c.s>=2?'p-done':c.ap?'p-ok':'p-wait'}">${c.s>=2?'Credited':c.ap?'Approved':'For approval'}</span></div></button>`};
   return `<div class="hero" style="margin-top:14px"><div class="lbl">${K.lbl} not yet credited</div>
       <div class="big num" style="margin-bottom:12px">${splitMoney(sumA(forAp)+sumA(ready)+sumA(g.filter(x=>x.c&&inClaim.some(c=>c.id===x.c))))}</div>
       <div class="trio"><div><div class="lbl">Approval</div><b class="num">${money(sumA(forAp),false)}</b></div>
@@ -954,7 +954,7 @@ function openGme(id,k){
       :`<button class="save" data-act="newclaim" data-id="${x.id}" data-k="${x.k}">Create claim</button>`;
     return open(`<div class="sh-h"><h2>${K.lbl} · ${dayLabel(x.d)}</h2><button class="ibtn" data-act="close">${ICON.x}</button></div>
       <div class="amount num" style="padding-top:0"><span class="cur">${S.cur}</span>${(+x.amt).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
-      <div style="text-align:center;margin-bottom:14px"><span class="pill ${c}">${t}</span> <span class="note">${x.rc||1} receipt${(x.rc||1)>1?'s':''}${x.n?' · '+esc(x.n):''}</span></div>
+      <div style="text-align:center;margin-bottom:14px"><span class="spill ${c}">${t}</span> <span class="note">${x.rc||1} receipt${(x.rc||1)>1?'s':''}${x.n?' · '+esc(x.n):''}</span></div>
       <div class="card" style="padding:16px">${stepper(steps)}</div>
       ${act}${x.c?(cl&&cl.s<2?`<button class="sub" data-claim="${cl.id}">Open claim</button>`:''):`<button class="danger" data-act="delgme" data-id="${x.id}">Delete</button>`}`);
   }
@@ -1240,7 +1240,7 @@ function openSettings(){
       <div class="kv"><span>Waiting to sync</span><span>${S.queue.length}</span></div>
       <div class="kv"><span>Last synced</span><span>${last}</span></div>
       <div class="kv"><span>Daily summary</span><span>9:00 PM by email</span></div>
-      <div class="kv"><span>App version</span><span>3.0 · Dec 14</span></div>
+      <div class="kv"><span>App version</span><span>3.1 · Dec 14</span></div>
     </div>
     <button class="sub" data-act="newacct">+ Add card</button>
     <button class="sub" data-act="email">Send today's summary now</button>
