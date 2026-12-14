@@ -1245,11 +1245,12 @@ function openSettings(){
       <div class="kv"><span>Waiting to sync</span><span>${S.queue.length}</span></div>
       <div class="kv"><span>Last synced</span><span>${last}</span></div>
       <div class="kv"><span>Daily summary</span><span>9:00 PM by email</span></div>
-      <div class="kv"><span>App version</span><span>2.7 · Dec 14</span></div>
+      <div class="kv"><span>App version</span><span>2.8 · Dec 14</span></div>
     </div>
     <button class="sub" data-act="newacct">+ Add card</button>
     <button class="sub" data-act="email">Send today's summary now</button>
     <button class="sub" data-act="export">Export CSV</button>
+    <button class="sub" data-act="hardupdate">Check for updates</button>
     ${configured()?'<button class="danger" data-act="logout">Log out</button>':''}
     ${syncErr?`<div class="note r">Last error: ${esc(syncErr)}</div>`:''}`);
 }
@@ -1427,6 +1428,13 @@ document.addEventListener('click',e=>{
       S.token=''; S.skipped=false; persist();
       if(IS_GAS&&BOOT.url){ window.open(BOOT.url,'_top'); return; }
       close(); return showLock();
+    }
+    case 'hardupdate': {
+      toast('Updating…');
+      (async()=>{try{ if('caches' in window){const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k)));}
+        const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(); if(r) await r.update(); }catch(e){}
+        location.replace(location.pathname+'?v='+Date.now()); })();
+      return;
     }
     case 'export': {
       const rows=[['date','type','category','goal','amount','note']].concat(sortTx(S.tx).map(t=>[t.date,t.type,t.category,t.type==='saving'?goalName(t.goalId):'',t.amount,t.note||'']));
