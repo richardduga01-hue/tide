@@ -50,7 +50,7 @@ button:active{transform:scale(.96)}
 .card{transition:border-color .2s}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-#app{max-width:520px;margin:0 auto;min-height:100vh;padding:calc(var(--safeT) + 14px) 18px calc(var(--safeB) + 110px)}
+#app{max-width:520px;margin:0 auto;min-height:100vh;padding:calc(var(--safeT) + 14px) 18px calc(var(--safeB) + 170px)}
 .top{display:flex;align-items:center;gap:10px;margin-bottom:22px}
 .top .hi{flex:1}
 .brand{font-size:12px;letter-spacing:.32em;font-weight:700;color:var(--aqua)}
@@ -248,6 +248,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line2);border-radius:24px;z-index:20}
 .tab{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--dim);font-size:10.5px;letter-spacing:.02em;height:100%;justify-content:center}
 .tab.on{color:var(--aqua)}
+.fabfloat{position:fixed;z-index:21;right:max(18px,calc(50% - 242px));bottom:calc(var(--safeB) + 92px);width:58px!important;height:58px!important;border-radius:20px!important}
 .fab{justify-self:center;width:54px;height:54px;border-radius:18px;display:grid;place-items:center;color:#031615;
   background:linear-gradient(145deg,var(--aqua),var(--aqua2));box-shadow:0 8px 26px rgba(46,230,214,.35),inset 0 1px 0 rgba(255,255,255,.35)}
 .fab svg.i{width:26px;height:26px;stroke-width:2.4}
@@ -322,10 +323,11 @@ input[type=date]{color-scheme:dark}
 <nav class="tabs">
   <button class="tab on" data-tab="home"><svg class="i" viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-6v6H5A1.5 1.5 0 0 1 3.5 19z"/></svg>Home</button>
   <button class="tab" data-tab="activity"><svg class="i" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h10"/></svg>Activity</button>
-  <button class="fab" data-act="add" aria-label="Add transaction"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="tab" data-tab="allow"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 11l2 2 4-4"/></svg>Allowance</button>
   <button class="tab" data-tab="savings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/></svg>Savings</button>
   <button class="tab" data-tab="bills"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Bills</button>
 </nav>
+  <button class="fab fabfloat" data-act="add" aria-label="Add transaction"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <div class="wrap" id="wrap"><div class="bd" data-act="close"></div><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"><span id="toastTxt"></span><button id="toastBtn">Undo</button></div>
@@ -630,7 +632,6 @@ function renderHome(){
             :`<button class="w-act" data-act="acctadd" data-id="${a.id}">＋ Add</button><button class="w-act" data-act="transfer" data-id="${a.id}">⇄ Transfer</button>`}
             <button class="w-act w-more" data-act="acctdetail" data-id="${a.id}">Details</button></span></div>
       </div></div>`}).join('')}</div>
-  ${allowHomeCard()}
   <div class="hero" style="padding:14px">
     <div class="lbl" style="margin:0 2px 10px">This month · ${now.toLocaleDateString('en-US',{month:'long'})}</div>
     <div class="trio">
@@ -920,7 +921,7 @@ function allowHomeCard(){
   </div>`;
 }
 function renderAllow(){
-  const head=`<div class="month" style="margin-bottom:14px"><button class="ibtn" data-tab="home">${ICON.chev(0)}</button><b>Allowances</b><span style="width:38px"></span></div>
+  const head=`<div class="month" style="margin-bottom:14px"><b style="font-size:22px">Allowances</b><span class="note" style="margin:0">DingTalk tracker</span></div>
     <div class="seg"><button class="${AT==='g'?'on':''}" data-at="g">GME</button><button class="${AT==='t'?'on':''}" data-at="t">TA</button></div>`;
   $('#v-allow').innerHTML=head+(AT==='g'?gmeView():taView());
 }
@@ -1245,7 +1246,7 @@ function openSettings(){
       <div class="kv"><span>Waiting to sync</span><span>${S.queue.length}</span></div>
       <div class="kv"><span>Last synced</span><span>${last}</span></div>
       <div class="kv"><span>Daily summary</span><span>9:00 PM by email</span></div>
-      <div class="kv"><span>App version</span><span>2.8 · Dec 14</span></div>
+      <div class="kv"><span>App version</span><span>2.9 · Dec 14</span></div>
     </div>
     <button class="sub" data-act="newacct">+ Add card</button>
     <button class="sub" data-act="email">Send today's summary now</button>
