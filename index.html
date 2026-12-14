@@ -907,8 +907,27 @@ function entStatus(g){
   return [['Not applied','p-todo'],['For approval','p-wait'],['Approved · to claim','p-ok']][g.s]||['—','p-todo'];
 }
 const gmeStatus=entStatus;
+function alCredited(k,pre){ // k: 'g' | 'x' | 't'
+  if(k==='t') return alAll().filter(x=>x.k==='t'&&x.s>=3&&String((x.dt||{})[3]||'').startsWith(pre)).reduce((s,x)=>s+x.amt,0);
+  return alClaims(k).filter(c=>c.s>=2&&String(c.cd||'').startsWith(pre)).reduce((s,c)=>s+(+c.ca||c.amt),0);
+}
+const alCount=(k,pre)=>alClaims(k).filter(c=>c.s>=2&&String(c.cd||'').startsWith(pre)).length;
+function credCard(k){
+  const m=ym(new Date()), y=m.slice(0,4);
+  return `<div class="card" style="padding:4px 14px;margin-top:14px">
+    <div class="kv"><span>Credited this month</span><span class="num a">${money(alCredited(k,m))}</span></div>
+    <div class="kv"><span>This year</span><span class="num">${money(alCredited(k,y))}</span></div>
+    <div class="kv" style="border:0"><span>All time${k==='t'?'':' · '+alCount(k,'')+' claim'+(alCount(k,'')===1?'':'s')}</span><span class="num">${money(alCredited(k,''))}</span></div></div>`;
+}
 function renderAllow(){
+  const m=ym(new Date()), y=m.slice(0,4), G=alCredited('g',m), X=alCredited('x',m), T=alCredited('t',m);
   const head=`<div class="month" style="margin-bottom:14px"><b style="font-size:22px">Allowances</b><span class="note" style="margin:0">DingTalk tracker</span></div>
+    <div class="hero" style="margin-bottom:14px"><div class="lbl">Credited this month · ${mLabel(m)}</div>
+      <div class="big num" style="margin-bottom:12px">${splitMoney(G+X+T)}</div>
+      <div class="trio"><div><div class="lbl">GME</div><b class="num a">${money(G,false)}</b></div>
+      <div><div class="lbl">Trip TA</div><b class="num a">${money(X,false)}</b></div>
+      <div><div class="lbl">TA cash adv.</div><b class="num a">${money(T,false)}</b></div></div>
+      <div class="goal-foot"><span>This year</span><span class="num">${money(alCredited('g',y)+alCredited('x',y)+alCredited('t',y))}</span></div></div>
     <div class="seg"><button class="${AT==='g'?'on':''}" data-at="g">GME</button><button class="${AT==='t'?'on':''}" data-at="t">Monthly TA</button><button class="${AT==='x'?'on':''}" data-at="x">Trip TA</button></div>`;
   $('#v-allow').innerHTML=head+(AT==='t'?taView():entView(AT==='x'?'x':'g'));
 }
@@ -928,6 +947,7 @@ function entView(k){
       <div class="trio"><div><div class="lbl">Approval</div><b class="num">${money(sumA(forAp),false)}</b></div>
       <div><div class="lbl">To claim</div><b class="num a">${money(sumA(ready),false)}</b></div>
       <div><div class="lbl">Claimed</div><b class="num b">${money(sumA(g.filter(x=>x.c&&inClaim.some(c=>c.id===x.c))),false)}</b></div></div></div>
+    ${credCard(k)}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
       <button class="sub" style="margin:0" data-act="newgme" data-id="${k}">${K.add}</button>
       <button class="sub" style="margin:0;${ready.length?'color:var(--aqua)':''}" data-act="newclaim" data-k="${k}" ${ready.length?'':'disabled'}>Create claim${ready.length?' ('+ready.length+')':''}</button></div>
@@ -1033,7 +1053,7 @@ function alCredit(){
   const d=$('#crDate').value||ymd(), txId=uid();
   if(kind==='claim'){ const c=alGet(ref); if(!c) return;
     put('tx',{id:txId,type:'income',category:'Reimbursement',amount:amt,note:withAcct(KIND[c.t||'g'].claim,ALAC),goalId:'',billId:'',date:d});
-    alPut(ref,'Claim',Object.assign({},c.meta,{s:2,ap:c.ap||d,cd:d,ac:ALAC,tx:txId}),c.amt); close(); return toast('Claim credited · '+acctName(ALAC)); }
+    alPut(ref,'Claim',Object.assign({},c.meta,{s:2,ap:c.ap||d,cd:d,ac:ALAC,tx:txId,ca:amt}),c.amt); close(); return toast('Claim credited · '+acctName(ALAC)); }
   const ta=alTa(ref); if(!ta) return; const dt=Object.assign({},ta.dt||{}); dt[3]=d;
   put('tx',{id:txId,type:'income',category:'Cash advance',amount:amt,note:withAcct('TA cash advance · '+mLabel(ref),ALAC),goalId:'',billId:'',date:d});
   alPut(ta.id,'TA',Object.assign({},ta.meta,{s:3,ac:ALAC,tx:txId,dt}),amt); close(); toast('Cash advance credited · '+acctName(ALAC));
@@ -1060,6 +1080,7 @@ function taView(){
       <div class="goal-foot"><span>${s>=5?'Liquidated ✓':full?'Complete — ready to liquidate':money(Math.max(0,cap-tot),false)+' more needed'}</span><span>${rc.length} receipt${rc.length===1?'':'s'}</span></div></div>
     <div class="card" style="padding:16px;margin-top:14px">${stepper(steps)}</div>
     ${btn}
+    <div class="sec"><div class="sec-h"><h3>Cash advance received</h3></div>${credCard('t')}</div>
     ${s>=3&&s<5&&full?`<button class="sub" data-act="newtarc">＋ Add receipt</button>`:''}
     ${s<3&&!lock?`<button class="sub" data-act="newtarc">＋ Add receipt early</button>`:''}
     ${rc.length?`<div class="sec"><div class="sec-h"><h3>Receipts</h3></div><div class="card list">${rc.map(x=>`<button class="row" data-tarc="${x.id}">${avHtml('transport')}
@@ -1240,7 +1261,7 @@ function openSettings(){
       <div class="kv"><span>Waiting to sync</span><span>${S.queue.length}</span></div>
       <div class="kv"><span>Last synced</span><span>${last}</span></div>
       <div class="kv"><span>Daily summary</span><span>9:00 PM by email</span></div>
-      <div class="kv"><span>App version</span><span>3.1 · Dec 14</span></div>
+      <div class="kv"><span>App version</span><span>3.2 · Dec 14</span></div>
     </div>
     <button class="sub" data-act="newacct">+ Add card</button>
     <button class="sub" data-act="email">Send today's summary now</button>
